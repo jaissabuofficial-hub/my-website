@@ -1,0 +1,3532 @@
+﻿<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LUMPSUM PROJECT CONTROL - Al Qaryan Group SCADA Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome 6 Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS for Excel import and export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        scada: {
+                            bg: '#f8fafc',
+                            card: '#ffffff',
+                            cardHover: '#f1f5f9',
+                            border: '#e2e8f0',
+                            darkGreen: '#0B5938',
+                            lightGreen: '#23A047',
+                            yellow: '#E3D018',
+                            accent: '#0B5938',
+                            blue: '#3b82f6',
+                            emerald: '#10b981',
+                            amber: '#f59e0b',
+                            rose: '#f43f5e',
+                            slate: '#64748b'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Consolas', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .pulse-live {
+            box-shadow: 0 0 0 0 rgba(35, 160, 71, 0.7);
+            animation: pulse-green 2s infinite;
+        }
+
+        @keyframes pulse-green {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(35, 160, 71, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(35, 160, 71, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(35, 160, 71, 0.7); }
+        }
+
+        .scada-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+            transition: all 0.2s ease-in-out;
+        }
+        .scada-card:hover {
+            border-color: #0B5938;
+        }
+
+        .project-register-table {
+            width: 100%;
+            table-layout: fixed;
+        }
+        .project-register-table th,
+        .project-register-table td {
+            padding: 0.35rem 0.4rem;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            vertical-align: middle;
+        }
+        .project-register-table .project-status span {
+            width: 100%;
+            min-width: 0;
+            white-space: normal;
+        }
+        .project-register-table .project-company { width: 9%; }
+        .project-register-table .project-code { width: 5%; }
+        .project-register-table .project-location { width: 7%; }
+        .project-register-table .project-type { width: 6%; }
+        .project-register-table .project-supplier { width: 6%; }
+        .project-register-table .project-est { width: 6%; }
+        .project-register-table .project-grmix { width: 7%; }
+        .project-register-table .project-unscaled { width: 6%; }
+        .project-register-table .project-total { width: 7%; }
+        .project-register-table .project-balance { width: 7%; }
+        .project-register-table .project-assignee { width: 6%; }
+        .project-register-table .project-materials { width: 5%; }
+        .project-register-table .project-remarks { width: 9%; }
+        .project-register-table .project-status { width: 7%; }
+        .project-register-table .project-actions { width: 5%; }
+
+        td[contenteditable="true"]:focus {
+            outline: 2px solid #0B5938;
+            background-color: #f0fdf4;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col overflow-hidden bg-slate-50 text-slate-800 antialiased selection:bg-[#0B5938] selection:text-white">
+
+    <!-- TOP HEADER BAR -->
+    <header class="bg-white border-b border-slate-200 px-3 md:px-4 py-2 flex items-center justify-between flex-none z-50 shadow-sm gap-2">
+        <div class="flex items-center space-x-2 md:space-x-3 shrink-0">
+            <div class="flex items-center space-x-2">
+                <div class="flex flex-col">
+                    <h1 class="text-[11px] md:text-xs font-black tracking-wider text-[#0B5938] uppercase font-mono leading-tight">AL QARYAN GROUP</h1>
+                    <span class="text-[9px] text-slate-500 font-sans">LUMPSUM CONTROL</span>
+                </div>
+                
+                <!-- EDITABLE LIVE HEADER DATE PICKER -->
+                <label class="relative flex items-center bg-emerald-50 hover:bg-emerald-100 text-[#0B5938] text-[10px] font-mono px-2 py-0.5 rounded border border-[#23A047]/40 font-semibold gap-1.5 cursor-pointer transition shadow-2xs" title="Click to Change Report Date">
+                    <i class="fa-regular fa-calendar-check text-[11px]"></i>
+                    <span id="headerDateDisplay">29/12/2026</span>
+                    <i class="fa-solid fa-chevron-down text-[8px] opacity-60"></i>
+                    <input type="date" id="headerDatePicker" onchange="onHeaderDateChange(this.value)" value="2026-12-29" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer">
+                </label>
+
+                <span class="bg-emerald-50 text-[#23A047] text-[10px] font-mono font-bold px-2.5 py-0.5 rounded border border-[#23A047]/40 flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#23A047] pulse-live inline-block"></span> LIVE
+                </span>
+            </div>
+        </div>
+
+        <!-- SCROLLABLE NAV BAR -->
+        <nav class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 overflow-x-auto custom-scrollbar whitespace-nowrap max-w-[40vw] sm:max-w-[50vw] md:max-w-none" id="scadaNav">
+            <button onclick="switchView('dashboard')" id="nav-dashboard" class="nav-btn px-3 py-1 text-xs font-medium rounded bg-[#0B5938] text-white shadow-md transition-all flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-chart-line text-[10px]"></i> Dashboard
+            </button>
+            <button onclick="switchView('master')" id="nav-master" class="nav-btn px-3 py-1 text-xs font-medium rounded text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-table-list text-[10px]"></i> Master ( <span id="navCount">34</span> )
+            </button>
+            <button onclick="switchView('estimation')" id="nav-estimation" class="nav-btn px-3 py-1 text-xs font-medium rounded text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-scale-balanced text-[10px]"></i> Est vs Actual
+            </button>
+            <button onclick="switchView('schedule')" id="nav-schedule" class="nav-btn px-3 py-1 text-xs font-medium rounded text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-clock-rotate-left text-[10px]"></i> Schedule & Delays
+            </button>
+            <button onclick="switchView('summary')" id="nav-summary" class="nav-btn px-3 py-1 text-xs font-medium rounded text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-network-wired text-[10px]"></i> Matrices
+            </button>
+        </nav>
+
+        <div class="flex items-center space-x-1.5 md:space-x-2 shrink-0">
+            <input id="excelFileInput" type="file" accept=".xlsx,.xls,.xlsm" onchange="importExcelFile(event)" class="hidden">
+            <button onclick="document.getElementById('excelFileInput').click()" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-mono flex items-center gap-1 border border-slate-200 transition" title="Open an Excel workbook">
+                <i class="fa-solid fa-folder-open text-[#0B5938]"></i> <span class="hidden sm:inline">Open Excel</span>
+            </button>
+            <button onclick="exportToExcel()" class="px-2 py-1 bg-[#0B5938] hover:bg-[#08452b] text-white rounded text-xs font-mono flex items-center gap-1 border border-[#0B5938] transition" title="Download the current dashboard data as an Excel workbook">
+                <i class="fa-solid fa-file-excel"></i> <span class="hidden sm:inline">Export Excel</span>
+            </button>
+            <button onclick="resetFilters()" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs border border-slate-200 transition" title="Refresh/Reset Filters">
+                <i class="fa-solid fa-rotate-right"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- SUB-HEADER FILTER BAR -->
+    <div class="bg-white border-b border-slate-200 px-3 md:px-4 py-2 flex flex-wrap items-center justify-between gap-2.5 flex-none shadow-xs">
+        <div class="relative flex-1 min-w-[200px] max-w-sm">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+            <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Search Company, Code, Assignee..." class="w-full bg-slate-50 border border-slate-200 rounded-md pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0B5938] font-sans">
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+            <select id="typeFilter" onchange="applyFilters()" class="bg-slate-50 border border-slate-200 rounded-md px-2 py-1.5 text-slate-700 focus:outline-none focus:border-[#0B5938] text-xs">
+                <option value="ALL">All Types</option>
+                <option value="Lumpsum">Lumpsum</option>
+                <option value="Demolition">Demolition</option>
+            </select>
+
+            <select id="statusFilter" onchange="applyFilters()" class="bg-slate-50 border border-slate-200 rounded-md px-2 py-1.5 text-slate-700 focus:outline-none focus:border-[#0B5938] text-xs">
+                <option value="ALL">All Status</option>
+                <option value="Ongoing">Ongoing</option>
+                <option value="Completed">Completed</option>
+                <option value="Hold">Hold</option>
+                <option value="Pending">Pending to Start</option>
+            </select>
+
+            <select id="regionFilter" onchange="applyFilters()" class="bg-slate-50 border border-slate-200 rounded-md px-2 py-1.5 text-[#0B5938] font-bold focus:outline-none focus:border-[#0B5938] text-xs">
+                <option value="ALL">All Regions</option>
+                <option value="Eastern Province">Eastern</option>
+                <option value="Western Province">Western</option>
+                <option value="Central Province (Riyadh)">Central / Riyadh</option>
+                <option value="Southern Province">Southern</option>
+                <option value="Northern / Border Region">Northern</option>
+            </select>
+
+            <div class="bg-emerald-50 border border-[#23A047]/30 text-[#0B5938] px-2.5 py-1 rounded-md text-xs font-mono font-bold">
+                Match: <span id="matchingCount" class="text-[#23A047]">32</span>/32
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN BODY CONTAINER -->
+    <main class="flex-1 p-2 md:p-3 overflow-y-auto custom-scrollbar space-y-3">
+
+        <!-- ================= VIEW 1: DASHBOARD & METRICS ================= -->
+        <div id="view-dashboard" class="space-y-3">
+            
+            <!-- KPI CARDS GRID -->
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 md:gap-3">
+                <div onclick="quickFilterStatus('ALL')" class="scada-card p-2.5 md:p-3 rounded-lg cursor-pointer relative overflow-hidden transition group">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-[9px] md:text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500">TOTAL PROJECTS</p>
+                            <h2 class="text-xl md:text-2xl font-black text-slate-900 font-mono mt-0.5" id="kpiTotal">30</h2>
+                            <p class="text-[9px] md:text-[10px] text-[#0B5938] mt-0.5 font-mono" id="kpiTotalSub">24 Lumpsum | 6 Demolition</p>
+                        </div>
+                        <div class="p-1.5 md:p-2 bg-emerald-50 text-[#0B5938] rounded border border-[#23A047]/30 group-hover:scale-110 transition">
+                            <i class="fa-solid fa-cubes text-sm md:text-base"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div onclick="quickFilterStatus('Ongoing')" class="scada-card p-2.5 md:p-3 rounded-lg cursor-pointer relative overflow-hidden transition group">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-[9px] md:text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500">ACTIVE LOADING</p>
+                            <h2 class="text-xl md:text-2xl font-black text-blue-600 font-mono mt-0.5" id="kpiOngoing">4</h2>
+                            <p class="text-[9px] md:text-[10px] text-blue-600 mt-0.5 font-mono" id="kpiOngoingSub">1 Lumpsum | 3 Demolition</p>
+                        </div>
+                        <div class="p-1.5 md:p-2 bg-blue-50 text-blue-600 rounded border border-blue-200 group-hover:scale-110 transition">
+                            <i class="fa-solid fa-truck-fast text-sm md:text-base"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div onclick="quickFilterSection('processing')" class="scada-card p-2.5 md:p-3 rounded-lg cursor-pointer relative overflow-hidden transition group">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-[9px] md:text-[10px] font-mono font-bold uppercase tracking-wider text-[#23A047]">UNDER PROCESSING</p>
+                            <h2 class="text-xl md:text-2xl font-black text-[#23A047] font-mono mt-0.5" id="kpiCompleted">18</h2>
+                            <p class="text-[9px] md:text-[10px] text-[#23A047] mt-0.5 font-mono" id="kpiCompletedSub">15 Lumpsum | 3 Demolition</p>
+                        </div>
+                        <div class="p-1.5 md:p-2 bg-emerald-50 text-[#23A047] rounded border border-[#23A047]/30 group-hover:scale-110 transition">
+                            <i class="fa-solid fa-circle-check text-sm md:text-base"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div onclick="quickFilterStatus('Pending')" class="scada-card p-2.5 md:p-3 rounded-lg cursor-pointer relative overflow-hidden transition group border-slate-300">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-[9px] md:text-[10px] font-mono font-bold uppercase tracking-wider text-slate-600">PENDING TO START</p>
+                            <h2 class="text-xl md:text-2xl font-black text-slate-700 font-mono mt-0.5" id="kpiPending">7</h2>
+                            <p class="text-[9px] md:text-[10px] text-slate-600 mt-0.5 font-mono font-bold" id="kpiPendingSub">6 Lumpsum | 1 Demolition</p>
+                        </div>
+                        <div class="p-1.5 md:p-2 bg-slate-100 text-slate-600 rounded border border-slate-200 group-hover:scale-110 transition">
+                            <i class="fa-solid fa-clock text-sm md:text-base"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div onclick="quickFilterStatus('Hold')" class="scada-card p-2.5 md:p-3 rounded-lg cursor-pointer relative overflow-hidden transition group border-amber-300 col-span-2 lg:col-span-1">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-[9px] md:text-[10px] font-mono font-bold uppercase tracking-wider text-amber-600">ON HOLD / DISPUTES</p>
+                            <h2 class="text-xl md:text-2xl font-black text-amber-600 font-mono mt-0.5" id="kpiHold">1</h2>
+                            <p class="text-[9px] md:text-[10px] text-amber-700 mt-0.5 font-mono font-bold" id="kpiHoldSub">1 Lumpsum | 0 Demolition</p>
+                        </div>
+                        <div class="p-1.5 md:p-2 bg-amber-50 text-amber-600 rounded border border-amber-200 group-hover:scale-110 transition">
+                            <i class="fa-solid fa-hand text-sm md:text-base"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- REGION INTERACTIVE PILLS BAR -->
+            <div class="scada-card p-2 rounded-lg flex flex-wrap items-center justify-between gap-2 border-slate-200">
+                <div class="flex items-center space-x-2 w-full overflow-x-auto custom-scrollbar pb-1">
+                    <span class="text-[10px] font-mono uppercase font-bold text-[#0B5938] flex items-center gap-1.5 shrink-0">
+                        <i class="fa-solid fa-earth-asia"></i> Region:
+                    </span>
+                    <div class="flex flex-nowrap gap-1.5 text-xs font-mono shrink-0" id="regionPillContainer">
+                        <button onclick="setRegionFilter('ALL')" id="pill-ALL" class="pill-btn px-2.5 py-1 rounded text-[11px] font-bold bg-[#0B5938] text-white transition">All (30)</button>
+                        <button onclick="setRegionFilter('Eastern Province')" id="pill-Eastern Province" class="pill-btn px-2.5 py-1 rounded text-[11px] font-medium bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 transition">Eastern (16)</button>
+                        <button onclick="setRegionFilter('Western Province')" id="pill-Western Province" class="pill-btn px-2.5 py-1 rounded text-[11px] font-medium bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 transition">Western (5)</button>
+                        <button onclick="setRegionFilter('Central Province (Riyadh)')" id="pill-Central Province (Riyadh)" class="pill-btn px-2.5 py-1 rounded text-[11px] font-medium bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 transition">Central (4)</button>
+                        <button onclick="setRegionFilter('Southern Province')" id="pill-Southern Province" class="pill-btn px-2.5 py-1 rounded text-[11px] font-medium bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 transition">Southern (2)</button>
+                        <button onclick="setRegionFilter('Northern / Border Region')" id="pill-Northern / Border Region" class="pill-btn px-2.5 py-1 rounded text-[11px] font-medium bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 transition">Northern (3)</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VISUALS GRID -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                
+                <!-- REGION-WISE MATRIX (CLICKABLE ROWS) -->
+                <div class="lg:col-span-3 scada-card p-3 rounded-lg flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800 font-mono flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
+                            <span>REGION DISTRIBUTION</span>
+                            <i class="fa-solid fa-map-location-dot text-[#0B5938]"></i>
+                        </h3>
+                        <table class="w-full text-left border-collapse text-xs font-sans">
+                            <thead>
+                                <tr class="text-slate-500 font-semibold border-b border-slate-200">
+                                    <th class="py-2 px-1">Province / Region</th>
+                                    <th class="py-2 px-1 text-right">Projects</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashRegionMatrixBody" class="divide-y divide-slate-100 font-medium text-slate-700"></tbody>
+                        </table>
+                    </div>
+                    <div class="mt-3 pt-2 border-t border-slate-200 text-[10px] text-slate-500 font-mono flex justify-between items-center">
+                        <span>Saudi Arabia Total</span>
+                        <span class="font-bold text-[#0B5938]" id="dashTotalRegionLabel">32 Projects</span>
+                    </div>
+                </div>
+
+                <!-- DONUT CHART -->
+                <div class="lg:col-span-3 scada-card p-3 rounded-lg flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-1">
+                        <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-800 font-mono flex items-center gap-1.5">
+                            <i class="fa-solid fa-chart-pie text-[#0B5938]"></i> Operational Status
+                        </h3>
+                        <span class="text-[10px] font-mono text-slate-500">N=<span id="donutProjectCount">32</span></span>
+                    </div>
+
+                    <div class="flex flex-col items-center justify-center my-1 gap-2">
+                        <div class="relative w-36 h-36 flex-none">
+                            <canvas id="statusDonutChart"></canvas>
+                        </div>
+                        <div class="w-full space-y-1 text-[11px] font-mono">
+                            <div class="flex items-center justify-between text-slate-600">
+                                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#23A047] inline-block"></span> Processing</span>
+                                <span class="font-bold text-slate-800" id="legendCompleted">(18)</span>
+                            </div>
+                            <div class="flex items-center justify-between text-slate-600">
+                                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block"></span> Loading</span>
+                                <span class="font-bold text-slate-800" id="legendOngoing">(4)</span>
+                            </div>
+                            <div class="flex items-center justify-between text-slate-600">
+                                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-slate-400 inline-block"></span> Pending to Start</span>
+                                <span class="font-bold text-slate-800" id="legendPending">(7)</span>
+                            </div>
+                            <div class="flex items-center justify-between text-slate-600">
+                                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span> Hold</span>
+                                <span class="font-bold text-slate-800" id="legendHold">(1)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PROJECT LOCATION WISE SUMMARY (INTERACTIVE) -->
+                <div class="lg:col-span-3 scada-card p-3 rounded-lg flex flex-col justify-between">
+                    <div>
+                        <div class="bg-gradient-to-r from-[#5c2d91] to-[#4a2278] text-white p-2 rounded text-center mb-3 shadow-sm">
+                            <h3 class="text-xs font-black uppercase tracking-wider font-mono">PROJECT LOCATION WISE SUMMARY</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-[11px] font-sans">
+                                <thead>
+                                    <tr class="bg-[#5c2d91] text-white font-mono uppercase text-[10px]">
+                                        <th class="p-2 border border-slate-300">Description</th>
+                                        <th onclick="filterLocationSummary('Demolition', 'loading')" class="p-2 text-center border border-slate-300 cursor-pointer hover:bg-[#4a2278] transition underline decoration-dotted" title="Click to filter Dismantling & Demolition loading sites">Dismantling & Demolition</th>
+                                        <th onclick="filterLocationSummary('Lumpsum', 'loading')" class="p-2 text-center border border-slate-300 cursor-pointer hover:bg-[#4a2278] transition underline decoration-dotted" title="Click to filter Lumpsum & Auction loading sites">Lumpsum & Auction</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="hover:bg-purple-50/50 transition">
+                                        <td class="p-2 border border-slate-200 font-bold text-slate-800 text-[10px]">Open Project Sites - Under Loading</td>
+                                        <td onclick="filterLocationSummary('Demolition', 'loading')" class="p-2 border border-slate-200 text-center font-mono font-black text-purple-700 text-sm cursor-pointer hover:bg-purple-100 transition" id="summaryCellDemo" title="Click to filter Ongoing/Pending demolition sites">0</td>
+                                        <td onclick="filterLocationSummary('Lumpsum', 'loading')" class="p-2 border border-slate-200 text-center font-mono font-black text-purple-700 text-sm cursor-pointer hover:bg-purple-100 transition" id="summaryCellLump" title="Click to filter Ongoing/Pending lumpsum sites">0</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-2 border-t border-slate-200 text-[10px] text-slate-500 font-mono flex justify-between items-center">
+                        <span>Click cells to filter table</span>
+                        <span class="font-bold text-[#5c2d91]" id="summaryFilterStatus">0 Open Loading Sites</span>
+                    </div>
+                </div>
+
+                <!-- BAR CHART -->
+                <div class="lg:col-span-3 scada-card p-3 rounded-lg flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-1">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 font-mono flex items-center gap-2">
+                            <i class="fa-solid fa-chart-column text-[#0B5938]"></i> Top Projects Qty (MT)
+                        </h3>
+                    </div>
+                    <div class="relative h-48 w-full">
+                        <canvas id="topProjectsBarChart"></canvas>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- FILTERED PROJECT TABLE -->
+            <div class="scada-card rounded-lg overflow-hidden">
+                <div class="p-2.5 bg-slate-100 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 font-mono flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-[#0B5938]"></i> Projects Matching Selected Filters
+                        <span id="priorityProjectCount" class="text-slate-500 font-normal"></span>
+                    </h3>
+                    <button onclick="switchView('master')" class="text-[11px] font-mono text-[#0B5938] hover:text-[#23A047] flex items-center gap-1 transition">
+                        View Full Master <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                    </button>
+                </div>
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table id="priorityProjectTable" class="project-register-table w-full text-left border-collapse text-[9px] sm:text-[10px]">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 font-mono uppercase border-b border-slate-200">
+                                <th class="p-2 project-company">COMPANY</th>
+                                <th class="p-2 project-code">CODE</th>
+                                <th class="p-2 project-location">LOCATION</th>
+                                <th class="p-2 project-type">TYPE</th>
+                                <th class="p-2 project-supplier">SUPPLIER</th>
+                                <th class="p-2 text-right project-est">EST</th>
+                                <th class="p-2 text-right project-grmix">GR+MIX REC</th>
+                                <th class="p-2 text-right project-unscaled">UNSCALED</th>
+                                <th class="p-2 text-right project-total">TOTAL REC</th>
+                                <th class="p-2 text-right project-balance">BALANCE/DIFF</th>
+                                <th class="p-2 project-assignee">ASSIGNEE</th>
+                                <th class="p-2 project-materials">MATERIALS</th>
+                                <th class="p-2 project-remarks">REMARKS</th>
+                                <th class="p-2 text-center project-status">STATUS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="priorityTableBody" class="divide-y divide-slate-200 font-mono text-slate-700"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= VIEW 2: MASTER REGISTER (EDITABLE) ================= -->
+        <div id="view-master" class="space-y-3 hidden">
+            <div class="scada-card rounded-lg overflow-hidden p-2.5 space-y-3">
+                <div class="flex flex-wrap justify-between items-center border-b border-slate-200 pb-2 gap-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 font-mono flex items-center gap-2">
+                        <i class="fa-solid fa-database text-[#0B5938]"></i> Master Projects Register (Excel Inline Editable Table View)
+                    </h3>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="openAddProjectModal()" class="px-2.5 py-1 bg-[#0B5938] hover:bg-[#23A047] text-white rounded text-xs font-mono font-bold flex items-center gap-1.5 transition shadow-sm">
+                            <i class="fa-solid fa-plus"></i> Add Master Project
+                        </button>
+                        <button onclick="openAddSectionModal()" class="px-2.5 py-1 bg-[#5c2d91] hover:bg-[#4a2278] text-white rounded text-xs font-mono font-bold flex items-center gap-1.5 transition shadow-sm">
+                            <i class="fa-solid fa-folder-plus"></i> Add Section
+                        </button>
+                    </div>
+                </div>
+
+                <!-- DYNAMIC SECTIONS CONTAINER -->
+                <div id="masterSectionsContainer" class="space-y-4"></div>
+
+            </div>
+        </div>
+
+        <!-- ================= VIEW 3: ESTIMATION VS ACTUAL ================= -->
+        <div id="view-estimation" class="space-y-3 hidden">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-3">
+                <div onclick="filterEstimation('ALL')" id="estCard-ALL" class="scada-card p-3 rounded-lg cursor-pointer border-l-4 border-l-[#0B5938] bg-slate-50 ring-2 ring-[#0B5938] transition">
+                    <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-600">VIEW TOTAL (ALL PROJECTS)</p>
+                    <h2 class="text-lg md:text-xl font-black text-slate-900 font-mono mt-1" id="estTotalCount">30</h2>
+                </div>
+                <div onclick="filterEstimation('RECEIVED_ABOVE')" id="estCard-RECEIVED_ABOVE" class="scada-card p-3 rounded-lg cursor-pointer border-l-4 border-l-[#23A047] border-emerald-200 hover:bg-emerald-50/50 transition">
+                    <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-600">RECEIVED > EST</p>
+                    <h2 class="text-lg md:text-xl font-black text-emerald-600 font-mono mt-1" id="estReceivedAboveCount">13</h2>
+                </div>
+                <div onclick="filterEstimation('DEFICIT')" id="estCard-DEFICIT" class="scada-card p-3 rounded-lg cursor-pointer border-l-4 border-l-amber-500 border-amber-200 hover:bg-amber-50/50 transition">
+                    <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-600">DEFICIT (PROCESSING)</p>
+                    <h2 class="text-lg md:text-xl font-black text-amber-600 font-mono mt-1" id="estDeficitCount">5</h2>
+                </div>
+                <div onclick="filterEstimation('LOADING')" id="estCard-LOADING" class="scada-card p-3 rounded-lg cursor-pointer border-l-4 border-l-blue-500 border-blue-200 hover:bg-blue-50/50 transition">
+                    <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-blue-600">PROJECTS - UNDER LOADING</p>
+                    <h2 class="text-lg md:text-xl font-black text-blue-600 font-mono mt-1" id="estLoadingCount">11</h2>
+                </div>
+            </div>
+
+            <div class="scada-card rounded-lg p-3 space-y-4">
+                <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 font-mono flex items-center gap-2">
+                        <i class="fa-solid fa-scale-balanced text-[#0B5938]"></i> Detailed Estimation vs Received Breakdown by Region
+                    </h3>
+                    <span class="text-[10px] font-mono text-slate-500">Filter: <span id="estFilterLabel">All</span></span>
+                </div>
+
+                <div id="estSectionsContainer" class="space-y-3"></div>
+            </div>
+        </div>
+
+        <!-- ================= VIEW 4: SCHEDULE DELAY ANALYSIS ================= -->
+        <div id="view-schedule" class="space-y-3 hidden">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div onclick="filterSchedule('ALL')" id="schedCard-ALL" class="scada-card p-3 rounded-lg cursor-pointer border-l-4 border-l-[#0B5938] hover:bg-slate-50 transition">
+                    <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500">Total Project Sites</p>
+                    <h2 class="text-xl font-black text-slate-900 font-mono mt-1" id="schedTotalCount">35</h2>
+                </div>
+                <div onclick="filterSchedule('DELAYED')" id="schedCard-DELAYED" class="scada-card p-3 rounded-lg cursor-pointer border-l-4 border-l-rose-500 border-rose-200 hover:bg-rose-50/50 transition">
+                    <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-rose-600">SITES EXCEEDING PLANNED END</p>
+                    <h2 class="text-xl font-black text-rose-600 font-mono mt-1" id="schedDelayedCount">9</h2>
+                </div>
+                <div onclick="filterSchedule('ONTIME')" id="schedCard-ONTIME" class="scada-card p-3 rounded-lg cursor-pointer border-l-4 border-l-[#23A047] border-emerald-200 hover:bg-emerald-50/50 transition">
+                    <p class="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-600">ON-TIME / COMPLETED SCHEDULE</p>
+                    <h2 class="text-xl font-black text-emerald-600 font-mono mt-1" id="schedOnTimeCount">26</h2>
+                </div>
+            </div>
+
+            <div class="scada-card rounded-lg p-3 space-y-4">
+                <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 font-mono flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-[#0B5938]"></i> Schedule Variance Matrix
+                    </h3>
+                    <span class="text-[10px] font-mono text-slate-500">Showing All Records</span>
+                </div>
+                <div id="schedSectionsContainer" class="space-y-3"></div>
+            </div>
+        </div>
+
+        <!-- ================= VIEW 5: SUMMARY MATRICES ================= -->
+        <div id="view-summary" class="grid grid-cols-1 md:grid-cols-2 gap-3 hidden">
+            <div class="scada-card rounded-lg p-3">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 font-mono flex items-center gap-2 mb-3">
+                    <i class="fa-solid fa-map-location-dot text-[#0B5938]"></i> Region Wise Summary Matrix
+                </h3>
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left text-xs font-mono border-collapse whitespace-nowrap">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                                <th class="p-2">Saudi Region</th>
+                                <th class="p-2 text-center">Projects</th>
+                                <th class="p-2 text-right">Est Tons (MT)</th>
+                                <th class="p-2 text-right">Total Rec Tons (MT)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="regionMatrixBody" class="divide-y divide-slate-200 text-slate-700"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="scada-card rounded-lg p-3">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 font-mono flex items-center gap-2 mb-3">
+                    <i class="fa-solid fa-sitemap text-[#0B5938]"></i> Contract Type Matrix
+                </h3>
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left text-xs font-mono border-collapse whitespace-nowrap">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                                <th class="p-2">Description</th>
+                                <th class="p-2 text-center">Demolition</th>
+                                <th class="p-2 text-center">Lumpsum</th>
+                                <th class="p-2 text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="contractMatrixBody" class="divide-y divide-slate-200 text-slate-700"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- EDIT PROJECT MODAL -->
+    <div id="editProjectModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 hidden p-3">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg overflow-hidden border border-slate-200 font-sans max-h-[90vh] flex flex-col">
+            <div class="bg-[#0B5938] text-white px-4 py-2.5 flex justify-between items-center shrink-0">
+                <h3 class="text-xs font-bold uppercase tracking-wider font-mono flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square"></i> Edit Master Project
+                </h3>
+                <button onclick="closeEditProjectModal()" class="text-white/80 hover:text-white text-base">&times;</button>
+            </div>
+            <form id="editProjectForm" onsubmit="saveEditedProject(event)" class="p-4 space-y-3 text-xs overflow-y-auto custom-scrollbar flex-1">
+                <input type="hidden" id="editProjectId">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Company Name</label>
+                        <input type="text" id="editCompany" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Project Code</label>
+                        <input type="text" id="editCode" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Section / Category</label>
+                        <select id="editSection" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 font-mono"></select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Region</label>
+                        <select id="editRegion" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                            <option value="Eastern Province">Eastern Province</option>
+                            <option value="Western Province">Western Province</option>
+                            <option value="Central Province (Riyadh)">Central Province (Riyadh)</option>
+                            <option value="Southern Province">Southern Province</option>
+                            <option value="Northern / Border Region">Northern / Border Region</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Location</label>
+                        <input type="text" id="editLocation" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Type</label>
+                        <select id="editType" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                            <option value="Lumpsum">Lumpsum</option>
+                            <option value="Demolition">Demolition</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Supplier</label>
+                        <input type="text" id="editSupplier" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Est Qty (MT)</label>
+                        <input type="number" step="0.01" id="editEstQty" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">GR+Mix Received</label>
+                        <input type="number" step="0.01" id="editGrMixQty" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Unscaled Qty (MT)</label>
+                        <input type="number" step="0.01" id="editUnscaledQty" value="0" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Status</label>
+                        <select id="editStatus" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                            <option value="Ongoing">Ongoing</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Hold">Hold</option>
+                            <option value="Pending">Pending</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-200 pt-2 font-mono">
+                    <p class="font-bold text-slate-700 mb-2 text-[11px]"><i class="fa-regular fa-calendar-days text-[#0B5938] me-1"></i> PROJECT MILESTONE DATES (DD/MM/YYYY)</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-600 mb-1">Project Award Date</label>
+                            <input type="date" id="editAwardDate" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 font-sans">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 mb-1">Scheduled Start Date</label>
+                            <input type="date" id="editSchedStartDate" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 font-sans">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 mb-1">Actual Start Date</label>
+                            <input type="date" id="editActStartDate" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 font-sans">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 mb-1">Scheduled / Planned End</label>
+                            <input type="date" id="editPlannedEndDate" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 font-sans">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 mb-1">Actual Completion End</label>
+                            <input type="date" id="editActualEndDate" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 font-sans">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Assignee</label>
+                        <input type="text" id="editAssignee" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Materials</label>
+                        <input type="text" id="editMaterials" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Remarks</label>
+                    <input type="text" id="editRemarks" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                </div>
+
+                <div class="pt-2 flex justify-end space-x-2 shrink-0">
+                    <button type="button" onclick="closeEditProjectModal()" class="px-3 py-1.5 bg-slate-200 text-slate-700 rounded font-bold">Cancel</button>
+                    <button type="submit" class="px-4 py-1.5 bg-[#0B5938] text-white rounded font-bold">Update Project</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ADD PROJECT MODAL -->
+    <div id="addProjectModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 hidden p-3">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg overflow-hidden border border-slate-200 font-sans max-h-[90vh] flex flex-col">
+            <div class="bg-[#0B5938] text-white px-4 py-2.5 flex justify-between items-center shrink-0">
+                <h3 class="text-xs font-bold uppercase tracking-wider font-mono flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle"></i> Add New Master Project
+                </h3>
+                <button onclick="closeAddProjectModal()" class="text-white/80 hover:text-white text-base">&times;</button>
+            </div>
+            <form id="addProjectForm" onsubmit="saveNewProject(event)" class="p-4 space-y-3 text-xs overflow-y-auto custom-scrollbar flex-1">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Company Name</label>
+                        <input type="text" id="addCompany" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Project Code</label>
+                        <input type="text" id="addCode" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Section / Category</label>
+                        <select id="addSection" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 font-mono"></select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Region</label>
+                        <select id="addRegion" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                            <option value="Eastern Province">Eastern Province</option>
+                            <option value="Western Province">Western Province</option>
+                            <option value="Central Province (Riyadh)" selected>Central Province (Riyadh)</option>
+                            <option value="Southern Province">Southern Province</option>
+                            <option value="Northern / Border Region">Northern / Border Region</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Location</label>
+                        <input type="text" id="addLocation" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Type</label>
+                        <select id="addType" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                            <option value="Lumpsum">Lumpsum</option>
+                            <option value="Demolition">Demolition</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Supplier</label>
+                        <input type="text" id="addSupplier" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Est Qty (MT)</label>
+                        <input type="number" step="0.01" id="addEstQty" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">GR+Mix Received</label>
+                        <input type="number" step="0.01" id="addGrMixQty" value="0" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Unscaled Qty (MT)</label>
+                        <input type="number" step="0.01" id="addUnscaledQty" value="0" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Status</label>
+                        <select id="addStatus" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                            <option value="Ongoing">Ongoing</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Hold">Hold</option>
+                            <option value="Pending" selected>Pending</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-200 pt-2 font-mono">
+                    <p class="font-bold text-slate-700 mb-2 text-[11px]"><i class="fa-regular fa-calendar-days text-[#0B5938] me-1"></i> DATES</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-600 mb-1">Award Date</label>
+                            <input type="date" id="addAwardDate" value="2026-11-03" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 font-sans">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-600 mb-1">Scheduled Start</label>
+                            <input type="date" id="addSchedStartDate" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 font-sans">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Assignee</label>
+                        <input type="text" id="addAssignee" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Materials</label>
+                        <input type="text" id="addMaterials" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Remarks</label>
+                    <input type="text" id="addRemarks" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                </div>
+
+                <div class="pt-2 flex justify-end space-x-2 shrink-0">
+                    <button type="button" onclick="closeAddProjectModal()" class="px-3 py-1.5 bg-slate-200 text-slate-700 rounded font-bold">Cancel</button>
+                    <button type="submit" class="px-4 py-1.5 bg-[#0B5938] text-white rounded font-bold">Save Project</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ADD SECTION MODAL -->
+    <div id="addSectionModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 hidden p-3">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-sm overflow-hidden border border-slate-200 font-sans">
+            <div class="bg-[#5c2d91] text-white px-4 py-2.5 flex justify-between items-center">
+                <h3 class="text-xs font-bold uppercase tracking-wider font-mono flex items-center gap-2">
+                    <i class="fa-solid fa-folder-plus"></i> Add Custom Section
+                </h3>
+                <button onclick="closeAddSectionModal()" class="text-white/80 hover:text-white text-base">&times;</button>
+            </div>
+            <form onsubmit="saveNewSection(event)" class="p-4 space-y-3 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Section ID / Key (e.g., archived)</label>
+                    <input type="text" id="newSectionKey" required placeholder="archived" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5 font-mono">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Section Title (e.g., Archived Projects)</label>
+                    <input type="text" id="newSectionTitle" required placeholder="Archived / Completed Projects" class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                </div>
+                <div class="pt-2 flex justify-end space-x-2">
+                    <button type="button" onclick="closeAddSectionModal()" class="px-3 py-1.5 bg-slate-200 text-slate-700 rounded font-bold">Cancel</button>
+                    <button type="submit" class="px-4 py-1.5 bg-[#5c2d91] text-white rounded font-bold">Add Section</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- DYNAMIC & EDITABLE RENDER LOGIC -->
+    <script>
+        let currentDateObj = new Date(2026, 11, 29);
+
+        const initialProjectDataBackup = [
+    {
+        "id":  1,
+        "section":  "processing",
+        "region":  "Central Province (Riyadh)",
+        "type":  "Demolition",
+        "company":  "SAUDI ELECTRICITY COMPANY",
+        "code":  "241533",
+        "location":  "1st Industrial City-Dammam,Mina Port-Dammam,Al Muthalath-Rakha Dammam,AL Kharj,Al Khafji,Gharan- Jeddah,AL Ewa- Jeddah,Qunfuda\u0026Shuqaiq",
+        "supplier":  "Al Qahtani Auction Company",
+        "estQty":  1378,
+        "grMixQty":  1278.48,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "16/09/2026",
+        "schedStart":  "28/09/2026",
+        "actStart":  "29/09/2026",
+        "plannedEnd":  "14/10/2026",
+        "actualEnd":  "19/10/2026",
+        "assignee":  "Yeslam, Ala \u0026 Sidharth",
+        "materials":  "Distribution Station Dismantling",
+    },
+    {
+        "id":  2,
+        "section":  "loading",
+        "region":  "Eastern Province",
+        "type":  "Demolition",
+        "company":  "SAUDI CEMENT",
+        "code":  "241556",
+        "location":  "Al Ahsa",
+        "supplier":  "Saudi Cement",
+        "estQty":  1500,
+        "grMixQty":  0,
+        "unscaledQty":  0,
+        "remarks":  "Contract & Documentation on progress",
+        "status":  "Pending",
+        "award":  "20/09/2026",
+        "schedStart":  "--------",
+        "actStart":  "--------",
+        "plannedEnd":  "--------",
+        "actualEnd":  "--------",
+        "assignee":  "Yeslam \u0026 Ala",
+        "materials":  "Power Plant Dismantling",
+    },
+    {
+        "id":  3,
+        "section":  "processing",
+        "region":  "Western Province",
+        "type":  "Lumpsum",
+        "company":  "YASREF",
+        "code":  "241538",
+        "location":  "Yanbu",
+        "supplier":  "Al Qahtani Auction Company",
+        "estQty":  724.71,
+        "grMixQty":  628.91,
+        "unscaledQty":  90,
+        "award":  "27/09/2026",
+        "schedStart":  "19/10/2026",
+        "actStart":  "26/10/2026",
+        "plannedEnd":  "03/12/2026",
+        "actualEnd":  "03/12/2026",
+        "assignee":  "Mumtaz \u0026 Rahul",
+        "materials":  "Cables\u0026 Mix Materials",
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed"
+    },
+    {
+        "id":  4,
+        "section":  "processing",
+        "region":  "Western Province",
+        "type":  "Demolition",
+        "company":  "SAUDI ELECTRICITY COMPANY",
+        "code":  "241490",
+        "location":  "Mahd Al Dahab",
+        "supplier":  "Al Qahtani Auction Company",
+        "estQty":  4780.49,
+        "grMixQty":  4065.47,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "28/01/2026",
+        "schedStart":  "01/03/2026",
+        "actStart":  "02/06/2026",
+        "plannedEnd":  "15/10/2026",
+        "actualEnd":  "25/11/2026",
+        "assignee":  "Nikhil",
+        "materials":  "Distribution Station Dismantling",
+    },
+    {
+        "id":  5,
+        "section":  "loading",
+        "region":  "Southern Province",
+        "type":  "Demolition",
+        "company":  "SAUDI ELECTRICITY COMPANY",
+        "code":  "241479",
+        "location":  "Aseer",
+        "supplier":  "Al Qahtani Auction Company",
+        "estQty":  2976.3,
+        "grMixQty":  396.6,
+        "unscaledQty":  0,
+        "remarks":  "Demolition Works in Progress",
+        "status":  "Ongoing",
+        "award":  "09/12/2025",
+        "schedStart":  "15/02/2026",
+        "actStart":  "15/02/2026",
+        "plannedEnd":  "31/12/2026",
+        "actualEnd":  "--------",
+        "assignee":  "Sayeed \u0026 Marzook",
+        "materials":  "Power Plant Dismantling",
+    },
+    {
+        "id":  6,
+        "section":  "loading",
+        "region":  "Western Province",
+        "type":  "Demolition",
+        "company":  "SAUDI ELECTRICITY COMPANY",
+        "code":  "241478",
+        "location":  "Madinah",
+        "supplier":  "Al Qahtani Auction Company",
+        "estQty":  544.5,
+        "grMixQty":  8.07,
+        "unscaledQty":  0,
+        "remarks":  "On hold, Scheduled Restart Date 01/10/2026. Mobilization under progress. Awaiting SEC Approval.",
+        "status":  "Ongoing",
+        "award":  "09/12/2025",
+        "schedStart":  "01/03/2026",
+        "actStart":  "14/05/2026",
+        "plannedEnd":  "------",
+        "actualEnd":  "--------",
+        "assignee":  "Shijeer \u0026 Suraj",
+        "materials":  "Power Plant Dismantling",
+    },
+    {
+        "id":  7,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "SAIPEM",
+        "code":  "241539",
+        "location":  "Dhahran",
+        "supplier":  "SAIPEM",
+        "estQty":  98,
+        "grMixQty":  0,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "27/08/2026",
+        "schedStart":  "29/10/2026",
+        "actStart":  "29/10/2026",
+        "plannedEnd":  "29/10/2026",
+        "actualEnd":  "29/10/2026",
+        "assignee":  "Sidharth",
+        "materials":  "Pipe Welder",
+    },
+    {
+        "id":  8,
+        "section":  "hold",
+        "region":  "Western Province",
+        "type":  "Lumpsum",
+        "company":  "SWEC",
+        "code":  "241521",
+        "location":  "Shuaibah",
+        "supplier":  "SWEC",
+        "estQty":  1339.3,
+        "grMixQty":  0,
+        "unscaledQty":  0,
+        "remarks":  "On Hold – Material Dispute Currently Under Review",
+        "status":  "Hold",
+        "award":  "30/07/2026",
+        "schedStart":  "-------",
+        "actStart":  "",
+        "plannedEnd":  "",
+        "actualEnd":  "",
+        "assignee":  "Ansar",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  9,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Al Buainain Group (Arabian Gulf)",
+        "code":  "241370",
+        "location":  "Jubail",
+        "supplier":  "Al Buainain Group (Arabian Gulf)",
+        "estQty":  1968.77,
+        "grMixQty":  1661.63,
+        "unscaledQty":  0,
+        "remarks":  "Loading 100% completed and unscaled materials cleaning on progress. Expected to close by this month.",
+        "status":  "Completed",
+        "award":  "11/07/2024",
+        "schedStart":  "09/10/2024",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "17/11/2024",
+        "assignee":  "Mohammad Noor",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  10,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Marafic",
+        "code":  "241430",
+        "location":  "Jubail",
+        "supplier":  "Marafic",
+        "estQty":  982.7,
+        "grMixQty":  1389.26,
+        "unscaledQty":  0,
+        "remarks":  "SCP Instructed to purchase under scrap but Abdullah Munif stopped and trying to sale .",
+        "status":  "Completed",
+        "award":  "08/07/2025",
+        "schedStart":  "06/09/2025",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "24/09/2025",
+        "assignee":  "Sidharth",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  11,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "SEC-JB,Al-Ewwa,Madina\u0026Huwaiyh-Saud",
+        "code":  "241431",
+        "location":  "Jubail,Al-Ewwa,Madina\u0026Huwaiyh",
+        "supplier":  "Al Qahtani Auction Company",
+        "estQty":  1925.9,
+        "grMixQty":  1988.75,
+        "unscaledQty":  0,
+        "remarks":  "Mix Material Qty removed from the system. Escalted the issue to finance (Sijo) & SAP team",
+        "status":  "Completed",
+        "award":  "17/07/2025",
+        "schedStart":  "15/10/2025",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "18/09/2025",
+        "assignee":  "Mohan, sanju, Waseem \u0026 Irfan",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  12,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Aramco-Bid # 700056",
+        "code":  "241467",
+        "location":  "Abqaiq",
+        "supplier":  "Aramco",
+        "estQty":  200.77,
+        "grMixQty":  286.03,
+        "unscaledQty":  0,
+        "remarks":  "Price Agreed to purchase. Will close byb this month",
+        "status":  "Completed",
+        "award":  "16/11/2025",
+        "schedStart":  "16/12/2025",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "30/11/2025",
+        "assignee":  "Sami Al Dossary",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  13,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Arab Paper Manufacturing Co. Waraq",
+        "code":  "241469",
+        "location":  "Dammam",
+        "supplier":  "Arab Paper Manufacturing Co. Waraq",
+        "estQty":  470.5,
+        "grMixQty":  432.89,
+        "unscaledQty":  0,
+        "remarks":  "Material transferred to ISY from DPP for processing.",
+        "status":  "Completed",
+        "award":  "26/11/2025",
+        "schedStart":  "26/12/2025",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "28/12/2025",
+        "assignee":  "Ashour",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  14,
+        "section":  "processing",
+        "region":  "Northern / Border Region",
+        "type":  "Lumpsum",
+        "company":  "SEC-Saud Qhtni-18.02.2026-Bid#4",
+        "code":  "241493",
+        "location":  "Khafji, Dumat Al Jandal, Tabuk \u0026 Turaif",
+        "supplier":  "Al Qahtani Auction Company",
+        "estQty":  576.36,
+        "grMixQty":  617.88,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "18/02/2026",
+        "schedStart":  "19/04/2026",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "03/03/2026",
+        "assignee":  "Cleming, Mumtaz, rahul",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  15,
+        "section":  "processing",
+        "region":  "Western Province",
+        "type":  "Lumpsum",
+        "company":  "Maâ€™aden Aluminium Company",
+        "code":  "241498",
+        "location":  "Ras Al Khair",
+        "supplier":  "Maâ€™aden Aluminium Company",
+        "estQty":  324,
+        "grMixQty":  350.43,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "13/04/2026",
+        "schedStart":  "13/05/2026",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "",
+        "assignee":  "Wassy",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  16,
+        "section":  "processing",
+        "region":  "Northern / Border Region",
+        "type":  "Lumpsum",
+        "company":  "KHAFJI JOINT OPERATIONS",
+        "code":  "241500",
+        "location":  "Khafji",
+        "supplier":  "Khafji Joint Auction",
+        "estQty":  10676.68,
+        "grMixQty":  11483.9,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "03/05/2026",
+        "schedStart":  "21/05/2026",
+        "actStart":  "08/06/2026",
+        "plannedEnd":  "05/10/2026",
+        "actualEnd":  "30/09/2026",
+        "assignee":  "Sidharth, Sai\u0026 Mohan",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  17,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Hyundai Engineering and Constructio",
+        "code":  "241501",
+        "location":  "Dammam",
+        "supplier":  "Hyundai Engineering and Constructio",
+        "estQty":  227.35,
+        "grMixQty":  283.56,
+        "unscaledQty":  0,
+        "remarks":  "Cable Drums Pending to purchase in AQS.",
+        "status":  "Completed",
+        "award":  "15/04/2026",
+        "schedStart":  "14/07/2026",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "23/04/2026",
+        "assignee":  "Sidharth",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  18,
+        "section":  "processing",
+        "region":  "Central Province (Riyadh)",
+        "type":  "Demolition",
+        "company":  "SEC-Saud Qahtani-Auc#8 Riyadh",
+        "code":  "241510",
+        "location":  "Riyadh",
+        "supplier":  "Al Qahtani Auction Company",
+        "estQty":  82.25,
+        "grMixQty":  108.43,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "13/05/2026",
+        "schedStart":  "12/06/2026",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "21/06/2026",
+        "assignee":  "Yeslam",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  19,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Methanol Chemicals Company",
+        "code":  "241516",
+        "location":  "Jubail",
+        "supplier":  "Methanol Chemicals Company",
+        "estQty":  29.4,
+        "grMixQty":  96.9,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "06/07/2026",
+        "schedStart":  "05/08/2026",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "21/07/2026",
+        "assignee":  "Cleming",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  20,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Saudi Global Ports Co. LLC",
+        "code":  "241519",
+        "location":  "Dammam",
+        "supplier":  "Saudi Global Ports Co. LLC",
+        "estQty":  62.1,
+        "grMixQty":  160.58,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "15/07/2026",
+        "schedStart":  "14/08/2026",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "12/08/2026",
+        "assignee":  "Reffay",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  21,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Baker Petrolite Saudi Arabia Limited",
+        "code":  "241524",
+        "location":  "Jubail",
+        "supplier":  "Baker Petrolite Saudi Arabia Limited",
+        "estQty":  31.25,
+        "grMixQty":  40.09,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "16/08/2026",
+        "schedStart":  "15/10/2026",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "02/09/2026",
+        "assignee":  "Cleming",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  22,
+        "section":  "processing",
+        "region":  "Central Province (Riyadh)",
+        "type":  "Lumpsum",
+        "company":  "CCE-Tarsyah Auction-Al Kharj",
+        "code":  "241525",
+        "location":  "Al Kharj",
+        "supplier":  "Tarsyah Auction",
+        "estQty":  61,
+        "grMixQty":  49.62,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "17/08/2026",
+        "schedStart":  "16/09/2026",
+        "actStart":  "-",
+        "plannedEnd":  "-",
+        "actualEnd":  "01/09/2026",
+        "assignee":  "Suraj",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  23,
+        "section":  "processing",
+        "region":  "Central Province (Riyadh)",
+        "type":  "Lumpsum",
+        "company":  "The Arab Investment Company",
+        "code":  "241530",
+        "location":  "Riyadh",
+        "supplier":  "The Arab Investment Company",
+        "estQty":  27,
+        "grMixQty":  31.35,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "12/09/2026",
+        "schedStart":  "",
+        "actStart":  "",
+        "plannedEnd":  "",
+        "actualEnd":  "21/09/2026",
+        "assignee":  "Sidharth",
+        "materials":  "",
+    },
+    {
+        "id":  24,
+        "section":  "processing",
+        "region":  "Western Province",
+        "type":  "Lumpsum",
+        "company":  "RUA AL MADINAH",
+        "code":  "241537",
+        "location":  "Madinah",
+        "supplier":  "Al Qahtani Auction Company",
+        "estQty":  20,
+        "grMixQty":  20.79,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "27/09/2026",
+        "schedStart":  "05/10/2026",
+        "actStart":  "06/10/2026",
+        "plannedEnd":  "08/10/2026",
+        "actualEnd":  "08/09/2026",
+        "assignee":  "Mumtaz \u0026 Rahul",
+        "materials":  "Hadeed Rebar",
+    },
+    {
+        "id":  25,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "SAIPEM",
+        "code":  "241554",
+        "location":  "Jafurah",
+        "supplier":  "SAIPEM",
+        "estQty":  143,
+        "grMixQty":  116.71,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "25/10/2026",
+        "schedStart":  "18/11/2026",
+        "actStart":  "18/11/2026",
+        "plannedEnd":  "25/11/2026",
+        "actualEnd":  "--------",
+        "assignee":  "Sidharth",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  26,
+        "section":  "processing",
+        "region":  "Western Province",
+        "type":  "Lumpsum",
+        "company":  "General Directorate For Prisons",
+        "code":  "241542",
+        "location":  "Madinah",
+        "supplier":  "Etimad",
+        "estQty":  127.3,
+        "grMixQty":  121.29,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "25/10/2026",
+        "schedStart":  "01/11/2026",
+        "actStart":  "31/10/2026",
+        "plannedEnd":  "05/11/2026",
+        "actualEnd":  "15/11/2026",
+        "assignee":  "Mumtaz/ Rahu / Suraj",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  27,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Oxcira ",
+        "code":  "241543",
+        "location":  "Jubail",
+        "supplier":  "Oxcira ",
+        "estQty":  105.1,
+        "grMixQty":  102.08,
+        "unscaledQty":  0,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "01/11/2026",
+        "schedStart":  "30/10/2026",
+        "actStart":  "30/10/2026",
+        "plannedEnd":  "30/10/2026",
+        "actualEnd":  "30/10/2026",
+        "assignee":  "Mohan",
+        "materials":  "Cables",
+    },
+    {
+        "id":  28,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum & Auction",
+        "company":  "Aramco-Bid # 700059",
+        "code":  "241544",
+        "location":  "Shedgum Storehouse",
+        "supplier":  "Aramco",
+        "estQty":  2219.3,
+        "grMixQty":  2348.09,
+        "unscaledQty":  0,
+        "remarks":  "Loading Completed",
+        "status":  "Ongoing",
+        "award":  "01/11/2026",
+        "schedStart":  "30/11/2026",
+        "actStart":  "01/12/2026",
+        "plannedEnd":  "10/12/2026",
+        "actualEnd":  "--------",
+        "assignee":  "Aramco Team",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  29,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Abdullah Faud Oct 26 Auction",
+        "code":  "241545",
+        "location":  "Dammam",
+        "supplier":  "Abdullah Faud",
+        "estQty":  410.5,
+        "grMixQty":  386.17,
+        "unscaledQty":  28.17,
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed",
+        "award":  "26/10/2026",
+        "schedStart":  "05/11/2026",
+        "actStart":  "05/11/2026",
+        "plannedEnd":  "12/11/2026",
+        "actualEnd":  "--------",
+        "assignee":  "Alaa Aldrose",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  30,
+        "section":  "loading",
+        "region":  "Central Province (Riyadh)",
+        "type":  "Lumpsum",
+        "company":  "Ministry of Sports ",
+        "code":  "241528",
+        "location":  "Riyadh",
+        "supplier":  "Etimad",
+        "estQty":  6898.5,
+        "grMixQty":  1720.85,
+        "unscaledQty":  0,
+        "remarks":  "Loading Progress",
+        "status":  "Ongoing",
+        "award":  "03/11/2026",
+        "schedStart":  "05/12/2026",
+        "actStart":  "05/12/2026",
+        "plannedEnd":  "14/01/2027",
+        "actualEnd":  "--------",
+        "assignee":  "Sidharth / Mohan",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  31,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Jubail O\u0026M Company limited",
+        "code":  "241549",
+        "location":  "Jubail",
+        "supplier":  "Jubail O\u0026M Company limited",
+        "estQty":  35,
+        "grMixQty":  24.66,
+        "unscaledQty":  0,
+        "award":  "10/11/2026",
+        "schedStart":  "18/11/2026",
+        "actStart":  "18/11/2026",
+        "plannedEnd":  "19/11/2026",
+        "actualEnd":  "25/11/2026",
+        "assignee":  "Sairaj",
+        "materials":  "Mix Materials",
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed"
+    },
+    {
+        "id":  32,
+        "section":  "processing",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Farabi Petrochemicals",
+        "code":  "241550",
+        "location":  "Jubail",
+        "supplier":  "Farabi Petrochemicals",
+        "estQty":  81.5,
+        "grMixQty":  64.39,
+        "unscaledQty":  0,
+        "remarks":  "Loading Completed",
+        "status":  "Completed",
+        "award":  "10/11/2026",
+        "schedStart":  "08/12/2026",
+        "actStart":  "--------",
+        "plannedEnd":  "16/12/2026",
+        "actualEnd":  "--------",
+        "assignee":  "Sairaj",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  33,
+        "section":  "loading",
+        "region":  "Eastern Province",
+        "type":  "Lumpsum",
+        "company":  "Methanol Chemicals CompanyChemanol",
+        "code":  "241561",
+        "location":  "Jubail",
+        "supplier":  "Farabi Petrochemicals",
+        "estQty":  67.9,
+        "grMixQty":  0,
+        "unscaledQty":  0,
+        "remarks":  "JSA Under Approval",
+        "status":  "Ongoing",
+        "award":  "10/11/2026",
+        "schedStart":  "18/12/2026",
+        "actStart":  "--------",
+        "plannedEnd":  "28/12/2026",
+        "actualEnd":  "--------",
+        "assignee":  "Sairaj",
+        "materials":  "Mix Materials",
+    },
+    {
+        "id":  34,
+        "section":  "loading",
+        "region":  "Western Province",
+        "type":  "Lumpsum & Auction",
+        "company":  "SAUDI ELECTRICITY COMPANY",
+        "code":  "241562",
+        "location":  "Yanbu",
+        "supplier":  "SAUDI ELECTRICITY COMPANY",
+        "estQty":  1500,
+        "grMixQty":  757.91,
+        "unscaledQty":  0,
+        "remarks":  "Loading Progress",
+        "status":  "Ongoing",
+        "award":  "09/12/2026",
+        "schedStart":  "15/12/2026",
+        "actStart":  "15/12/2026",
+        "plannedEnd":  "24/01/2027",
+        "actualEnd":  "--------",
+        "assignee":  "Rahul & Mumtaz",
+        "materials":  "Ferrous",
+    }
+];
+
+        function formatDateToDDMMYYYY(dateStr) {
+            if (!dateStr || dateStr === '-----' || dateStr === '--------' || dateStr === 'Pending' || dateStr === 'Ongoing') return dateStr;
+            if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateStr)) return dateStr;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+                const [y, m, d] = dateStr.split('-');
+                return `${d}/${m}/${y}`;
+            }
+            if (dateStr.includes('-')) {
+                const parts = dateStr.split('-');
+                if (parts.length === 3 && isNaN(parts[1])) {
+                    const months = { Jan:'01', Feb:'02', Mar:'03', Apr:'04', May:'05', Jun:'06', Jul:'07', Aug:'08', Sep:'09', Oct:'10', Nov:'11', Dec:'12' };
+                    return `${parts[0].padStart(2, '0')}/${months[parts[1]] || '01'}/${parts[2]}`;
+                }
+            }
+            const parsed = new Date(dateStr);
+            if (!isNaN(parsed.getTime())) {
+                return `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`;
+            }
+            return dateStr;
+        }
+
+        function parseDDMMYYYYToDateInput(str) {
+            if (!str || str === '-----' || str === '--------' || str === 'Pending' || str === 'Ongoing') return '';
+            if (str.includes('/')) {
+                const p = str.split('/');
+                if (p.length === 3) return `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`;
+            }
+            return '';
+        }
+
+        function parseDDMMYYYYToObj(str) {
+            if (!str || str === '-----' || str === '--------' || str === 'Pending' || str === 'Ongoing') return null;
+            if (str.includes('/')) {
+                const p = str.split('/');
+                if (p.length === 3) return new Date(parseInt(p[2]), parseInt(p[1]) - 1, parseInt(p[0]));
+            }
+            return null;
+        }
+
+        function isDateEmptyOrInvalid(str) {
+            return !str || str === '-----' || str === '--------' || str === 'Pending' || str === 'Ongoing' || str.trim() === '';
+        }
+
+        function onHeaderDateChange(val) {
+            if (val) {
+                const p = val.split('-');
+                currentDateObj = new Date(parseInt(p[0]), parseInt(p[1]) - 1, parseInt(p[2]));
+                document.getElementById('headerDateDisplay').innerText = formatDateToDDMMYYYY(val);
+                applyFilters();
+            }
+        }
+
+        function calculateLocationWiseSummary(dataset) {
+            const summary = {
+                demoSiteCount: 0,
+                lumpSiteCount: 0
+            };
+
+            const addSite = (type, status) => {
+                const isOpenLoading = ['ongoing', 'pending'].includes(String(status).toLowerCase());
+                if (!isOpenLoading) return;
+                const isDemolition = type.includes('Demolition') || type.includes('Dismantling');
+                const countKey = isDemolition ? 'demoSiteCount' : 'lumpSiteCount';
+                summary[countKey]++;
+            };
+
+            dataset.forEach(item => {
+                if (item.section === 'loading') {
+                    addSite(item.type, item.status);
+                }
+            });
+
+            summary.totalLoadingSites = summary.demoSiteCount + summary.lumpSiteCount;
+            return summary;
+        }
+
+        function updateLocationSummaryUI(dataset) {
+            const summary = calculateLocationWiseSummary(dataset);
+            const demoCell = document.getElementById('summaryCellDemo');
+            const lumpCell = document.getElementById('summaryCellLump');
+            const statusLabel = document.getElementById('summaryFilterStatus');
+
+            if (demoCell) demoCell.innerText = summary.demoSiteCount;
+            if (lumpCell) lumpCell.innerText = summary.lumpSiteCount;
+
+            if (statusLabel) {
+                if (currentLocationSummaryFilter !== 'ALL') {
+                    const count = currentLocationSummaryFilter === 'Demolition' ? summary.demoSiteCount : summary.lumpSiteCount;
+                    statusLabel.innerText = `Filtered: ${currentLocationSummaryFilter} - Under Loading (${count} Sites)`;
+                } else {
+                    statusLabel.innerText = `${summary.totalLoadingSites} Open Loading Sites`;
+                }
+            }
+        }
+
+        let masterSections = [
+            { key: "loading", title: "Open Projects - Under Loading" },
+            { key: "hold", title: "Projects Under Hold" },
+            { key: "processing", title: "Open Projects - Under Processing" }
+        ];
+
+        const sec241533Locations = [
+    {
+        "location":  "1st Industrial City-Dammam",
+        "type":  "Demolition",
+        "supplier":  "Al Qahtani Auction Company",
+        "award":  "16/09/2026",
+        "schedStart":  "28/09/2026",
+        "actStart":  "29/09/2026",
+        "plannedEnd":  "14/10/2026",
+        "actualEnd":  "19/10/2026",
+        "assignee":  "Yeslam, Ala \u0026 Sidharth",
+        "materials":  "Distribution Station Dismantling",
+        "remarks":  "Loading Progress",
+        "status":  "Ongoing"
+    },
+    {
+        "location":  "Mina Port-Dammam",
+        "type":  "Demolition",
+        "supplier":  "Al Qahtani Auction Company",
+        "award":  "16/09/2026",
+        "schedStart":  "15/10/2026",
+        "actStart":  "20/10/2026",
+        "plannedEnd":  "16/11/2026",
+        "actualEnd":  "09/11/2026",
+        "assignee":  "Yeslam, Ala \u0026 Sidharth",
+        "materials":  "Distribution Station Dismantling",
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed"
+    },
+    {
+        "location":  "Al Muthalath-Rakha Dammam",
+        "type":  "Demolition",
+        "supplier":  "Al Qahtani Auction Company",
+        "award":  "16/09/2026",
+        "schedStart":  "01/11/2026",
+        "actStart":  "10/11/2026",
+        "plannedEnd":  "26/11/2026",
+        "actualEnd":  "28/11/2026",
+        "assignee":  "Yeslam, Ala \u0026 Sidharth",
+        "materials":  "Distribution Station Dismantling",
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed"
+    },
+    {
+        "location":  "AL Kharj",
+        "type":  "Lumpsum",
+        "supplier":  "Al Qahtani Auction Company",
+        "award":  "16/09/2026",
+        "schedStart":  "04/10/2026",
+        "actStart":  "04/10/2026",
+        "plannedEnd":  "04/10/2026",
+        "actualEnd":  "04/10/2026",
+        "assignee":  "Sidharth",
+        "materials":  "Nickel Blades",
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed"
+    },
+    {
+        "location":  "Al Khafji",
+        "type":  "Lumpsum",
+        "supplier":  "Al Qahtani Auction Company",
+        "award":  "16/09/2026",
+        "schedStart":  "04/10/2026",
+        "actStart":  "04/10/2026",
+        "plannedEnd":  "05/10/2026",
+        "actualEnd":  "05/10/2026",
+        "assignee":  "Cleming",
+        "materials":  "Mix Materials",
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed"
+    },
+    {
+        "location":  "Gharan- Jeddah",
+        "type":  "Demolition",
+        "supplier":  "Al Qahtani Auction Company",
+        "award":  "16/09/2026",
+        "schedStart":  "13/10/2026",
+        "actStart":  "13/10/2026",
+        "plannedEnd":  "31/10/2026",
+        "actualEnd":  "29/10/2026",
+        "assignee":  "Yaseen\u0026 Ansar",
+        "materials":  "Distribution Station Dismantling",
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed"
+    },
+    {
+        "location":  "AL Ewa- Jeddah",
+        "type":  "Lumpsum",
+        "supplier":  "Al Qahtani Auction Company",
+        "award":  "16/09/2026",
+        "schedStart":  "06/10/2026",
+        "actStart":  "14/10/2026",
+        "plannedEnd":  "22/10/2026",
+        "actualEnd":  "20/10/2026",
+        "assignee":  "Sanju, Adnan \u0026 Ansar",
+        "materials":  "Steel Poles",
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed"
+    },
+    {
+        "location":  "Qunfuda",
+        "type":  "Lumpsum",
+        "supplier":  "Al Qahtani Auction Company",
+        "award":  "16/09/2026",
+        "schedStart":  "06/10/2026",
+        "actStart":  "07/10/2026",
+        "plannedEnd":  "07/10/2026",
+        "actualEnd":  "07/10/2026",
+        "assignee":  "Suraj",
+        "materials":  "Mix Materials",
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed"
+    },
+    {
+        "location":  "Shuqaiq",
+        "type":  "Lumpsum",
+        "supplier":  "Al Qahtani Auction Company",
+        "award":  "16/09/2026",
+        "schedStart":  "04/10/2026",
+        "actStart":  "08/10/2026",
+        "plannedEnd":  "12/10/2026",
+        "actualEnd":  "18/10/2026",
+        "assignee":  "Suraj",
+        "materials":  "Mix Materials",
+        "remarks":  "Cleaning Progress",
+        "status":  "Completed"
+    }
+];
+
+        const aramco700059Locations = [
+    {
+        "location":  "Shedgum Storehouse",
+        "type":  "Lumpsum & Auction",
+        "supplier":  "Aramco",
+        "award":  "01/11/2026",
+        "schedStart":  "30/11/2026",
+        "actStart":  "01/12/2026",
+        "plannedEnd":  "10/12/2026",
+        "actualEnd":  "--------",
+        "assignee":  "Aramco Team",
+        "materials":  "Mix Materials",
+        "remarks":  "Loading Progress",
+        "status":  "Ongoing"
+    },
+    {
+        "location":  "Juaymah Storehouse",
+        "type":  "Lumpsum & Auction",
+        "supplier":  "Aramco",
+        "award":  "01/11/2026",
+        "schedStart":  "30/11/2026",
+        "actStart":  "01/12/2026",
+        "plannedEnd":  "10/12/2026",
+        "actualEnd":  "14/12/2026",
+        "assignee":  "Aramco Team",
+        "materials":  "Mix Materials",
+        "remarks":  "Loading completed",
+        "status":  "Completed"
+    },
+    {
+        "location":  "Abqaiq Storehouse",
+        "type":  "Lumpsum & Auction",
+        "supplier":  "Aramco",
+        "award":  "01/11/2026",
+        "schedStart":  "26/11/2026",
+        "actStart":  "26/11/2026",
+        "plannedEnd":  "03/12/2026",
+        "actualEnd":  "14/12/2026",
+        "assignee":  "Aramco Team",
+        "materials":  "Mix Materials",
+        "remarks":  "Loading completed",
+        "status":  "Completed"
+    }
+];
+
+        let projectData = JSON.parse(JSON.stringify(initialProjectDataBackup));
+        let importedDashboardData = false;
+        let loadedWorkbook = null;
+        let loadedWorkbookSheetName = '';
+        let loadedExcelName = '';
+
+        let donutChartObj = null;
+        let barChartObj = null;
+        let currentScheduleFilter = 'ALL';
+        let currentEstimationFilter = 'ALL';
+        let currentLocationSummaryFilter = 'ALL';
+        let currentLocationSummaryStage = 'ALL';
+        let currentSectionFilter = 'ALL';
+
+        window.onload = function() {
+            renderCharts();
+            applyFilters();
+        };
+
+        function getStatusBadgeHtml(status) {
+            if (status === 'Ongoing') {
+                return `<span class="px-1.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-full text-[9px] font-bold flex items-center justify-center gap-1 w-20 mx-auto"><i class="fa-solid fa-arrows-rotate fa-spin text-[7px]"></i> Ongoing</span>`;
+            } else if (status === 'Completed') {
+                return `<span class="px-1.5 py-0.5 bg-emerald-50 text-[#23A047] border border-[#23A047]/30 rounded-full text-[9px] font-bold flex items-center justify-center gap-1 w-20 mx-auto"><i class="fa-solid fa-check text-[7px]"></i> Done</span>`;
+            } else if (status === 'Hold') {
+                return `<span class="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-300 rounded-full text-[9px] font-bold flex items-center justify-center gap-1 w-20 mx-auto"><i class="fa-solid fa-hand text-[7px]"></i> Hold</span>`;
+            } else {
+                return `<span class="px-1.5 py-0.5 bg-slate-100 text-slate-600 border border-slate-200 rounded-full text-[9px] font-bold flex items-center justify-center gap-1 w-20 mx-auto"><i class="fa-solid fa-clock text-[7px]"></i> Pending</span>`;
+            }
+        }
+
+        function getRegionBadgeHtml(region) {
+            let colorClass = 'bg-slate-100 text-slate-700 border-slate-200';
+            if (region === 'Eastern Province') colorClass = 'bg-blue-50 text-blue-700 border-blue-200';
+            if (region === 'Western Province') colorClass = 'bg-emerald-50 text-[#0B5938] border-[#23A047]/30';
+            if (region === 'Central Province (Riyadh)') colorClass = 'bg-emerald-50 text-[#23A047] border-[#23A047]/30';
+            if (region === 'Southern Province') colorClass = 'bg-purple-50 text-purple-700 border-purple-200';
+            if (region === 'Northern / Border Region') colorClass = 'bg-amber-50 text-amber-800 border-amber-200';
+            return `<span class="px-1 py-0.5 rounded text-[9px] border font-semibold ${colorClass}">${region}</span>`;
+        }
+
+        function updateCellData(id, field, value) {
+            const item = projectData.find(i => i.id === id);
+            if (!item) return;
+
+            if (field === 'estQty' || field === 'grMixQty' || field === 'unscaledQty') {
+                const num = parseFloat(value.replace(/,/g, ''));
+                item[field] = isNaN(num) ? 0 : num;
+            } else {
+                item[field] = value.trim();
+            }
+
+            applyFilters();
+        }
+
+        function openEditProjectModal(id) {
+            const item = projectData.find(i => i.id === id);
+            if (!item) return;
+
+            const secSelect = document.getElementById('editSection');
+            secSelect.innerHTML = '';
+            masterSections.forEach(sec => {
+                const opt = document.createElement('option');
+                opt.value = sec.key;
+                opt.innerText = sec.title;
+                if (sec.key === item.section) opt.selected = true;
+                secSelect.appendChild(opt);
+            });
+
+            document.getElementById('editProjectId').value = item.id;
+            document.getElementById('editCompany').value = item.company;
+            document.getElementById('editCode').value = item.code;
+            const regionSelect = document.getElementById('editRegion');
+            const regions = [...new Set([...Array.from(regionSelect.options, option => option.value), ...projectData.map(project => project.region)])].filter(Boolean);
+            regionSelect.innerHTML = '';
+            regions.forEach(region => {
+                const option = document.createElement('option');
+                option.value = region;
+                option.textContent = region;
+                regionSelect.appendChild(option);
+            });
+            regionSelect.value = item.region;
+            document.getElementById('editLocation').value = item.location;
+            document.getElementById('editType').value = item.type;
+            document.getElementById('editSupplier').value = item.supplier;
+            document.getElementById('editEstQty').value = item.estQty;
+            document.getElementById('editGrMixQty').value = item.grMixQty;
+            document.getElementById('editUnscaledQty').value = item.unscaledQty || 0;
+            document.getElementById('editStatus').value = item.status;
+            document.getElementById('editAssignee').value = item.assignee;
+            document.getElementById('editMaterials').value = item.materials;
+            document.getElementById('editRemarks').value = item.remarks;
+
+            document.getElementById('editAwardDate').value = parseDDMMYYYYToDateInput(item.award);
+            document.getElementById('editSchedStartDate').value = parseDDMMYYYYToDateInput(item.schedStart);
+            document.getElementById('editActStartDate').value = parseDDMMYYYYToDateInput(item.actStart);
+            document.getElementById('editPlannedEndDate').value = parseDDMMYYYYToDateInput(item.plannedEnd);
+            document.getElementById('editActualEndDate').value = parseDDMMYYYYToDateInput(item.actualEnd);
+
+            document.getElementById('editProjectModal').classList.remove('hidden');
+        }
+
+        function closeEditProjectModal() {
+            document.getElementById('editProjectModal').classList.add('hidden');
+        }
+
+        function saveEditedProject(e) {
+            e.preventDefault();
+            const id = parseInt(document.getElementById('editProjectId').value);
+            const item = projectData.find(i => i.id === id);
+            if (!item) return;
+
+            item.company = document.getElementById('editCompany').value;
+            item.code = document.getElementById('editCode').value;
+            item.section = document.getElementById('editSection').value;
+            item.region = document.getElementById('editRegion').value;
+            item.location = document.getElementById('editLocation').value;
+            item.type = document.getElementById('editType').value;
+            item.supplier = document.getElementById('editSupplier').value;
+            item.estQty = parseFloat(document.getElementById('editEstQty').value) || 0;
+            item.grMixQty = parseFloat(document.getElementById('editGrMixQty').value) || 0;
+            item.unscaledQty = parseFloat(document.getElementById('editUnscaledQty').value) || 0;
+            item.status = document.getElementById('editStatus').value;
+            item.assignee = document.getElementById('editAssignee').value;
+            item.materials = document.getElementById('editMaterials').value;
+            item.remarks = document.getElementById('editRemarks').value;
+
+            const awardInput = document.getElementById('editAwardDate').value;
+            const schedStartInput = document.getElementById('editSchedStartDate').value;
+            const actStartInput = document.getElementById('editActStartDate').value;
+            const plannedEndInput = document.getElementById('editPlannedEndDate').value;
+            const actualEndInput = document.getElementById('editActualEndDate').value;
+
+            item.award = awardInput ? formatDateToDDMMYYYY(awardInput) : '--------';
+            item.schedStart = schedStartInput ? formatDateToDDMMYYYY(schedStartInput) : '--------';
+            item.actStart = actStartInput ? formatDateToDDMMYYYY(actStartInput) : '--------';
+            item.plannedEnd = plannedEndInput ? formatDateToDDMMYYYY(plannedEndInput) : '--------';
+            item.actualEnd = actualEndInput ? formatDateToDDMMYYYY(actualEndInput) : '--------';
+
+            closeEditProjectModal();
+            refreshRegionFilterOptions();
+            applyFilters();
+        }
+
+        function openAddProjectModal() {
+            const secSelect = document.getElementById('addSection');
+            secSelect.innerHTML = '';
+            masterSections.forEach(sec => {
+                const opt = document.createElement('option');
+                opt.value = sec.key;
+                opt.innerText = sec.title;
+                secSelect.appendChild(opt);
+            });
+            document.getElementById('addProjectModal').classList.remove('hidden');
+        }
+
+        function closeAddProjectModal() {
+            document.getElementById('addProjectModal').classList.add('hidden');
+        }
+
+        function saveNewProject(e) {
+            e.preventDefault();
+            const newId = projectData.length > 0 ? Math.max(...projectData.map(i => i.id)) + 1 : 1;
+            
+            const awardVal = document.getElementById('addAwardDate').value;
+            const schedVal = document.getElementById('addSchedStartDate').value;
+
+            const newProj = {
+                id: newId,
+                section: document.getElementById('addSection').value,
+                company: document.getElementById('addCompany').value,
+                code: document.getElementById('addCode').value,
+                region: document.getElementById('addRegion').value,
+                location: document.getElementById('addLocation').value,
+                type: document.getElementById('addType').value,
+                supplier: document.getElementById('addSupplier').value,
+                estQty: parseFloat(document.getElementById('addEstQty').value) || 0,
+                grMixQty: parseFloat(document.getElementById('addGrMixQty').value) || 0,
+                unscaledQty: parseFloat(document.getElementById('addUnscaledQty').value) || 0,
+                award: formatDateToDDMMYYYY(awardVal || "2026-11-03"),
+                schedStart: formatDateToDDMMYYYY(schedVal || "--------"),
+                actStart: "--------",
+                plannedEnd: "--------",
+                actualEnd: "--------",
+                assignee: document.getElementById('addAssignee').value || "Unassigned",
+                materials: document.getElementById('addMaterials').value || "Mix Materials",
+                remarks: document.getElementById('addRemarks').value || "Newly Added Project",
+                status: document.getElementById('addStatus').value
+            };
+
+            projectData.push(newProj);
+            closeAddProjectModal();
+            document.getElementById('addProjectForm').reset();
+            applyFilters();
+        }
+
+        function openAddSectionModal() {
+            document.getElementById('addSectionModal').classList.remove('hidden');
+        }
+
+        function closeAddSectionModal() {
+            document.getElementById('addSectionModal').classList.add('hidden');
+        }
+
+        function saveNewSection(e) {
+            e.preventDefault();
+            const key = document.getElementById('newSectionKey').value.toLowerCase().trim();
+            const title = document.getElementById('newSectionTitle').value.trim();
+
+            if (masterSections.some(s => s.key === key)) {
+                alert("A section with this key already exists!");
+                return;
+            }
+
+            masterSections.push({ key, title });
+            closeAddSectionModal();
+            document.getElementById('newSectionKey').value = '';
+            document.getElementById('newSectionTitle').value = '';
+            applyFilters();
+        }
+
+        function setRegionFilter(regionVal) {
+            document.getElementById('regionFilter').value = regionVal;
+            applyFilters();
+        }
+
+        function clearLocationSummarySelection() {
+            currentLocationSummaryFilter = 'ALL';
+            currentLocationSummaryStage = 'ALL';
+            document.getElementById('summaryCellDemo').classList.remove('ring-2', 'ring-purple-700', 'bg-purple-100');
+            document.getElementById('summaryCellLump').classList.remove('ring-2', 'ring-purple-700', 'bg-purple-100');
+        }
+
+        function quickFilterStatus(statusVal) {
+            currentSectionFilter = 'ALL';
+            clearLocationSummarySelection();
+            document.getElementById('typeFilter').value = 'ALL';
+            document.getElementById('statusFilter').value = statusVal === 'ALL' ? 'ALL' : statusVal;
+            if (statusVal === 'ALL') {
+                document.getElementById('searchInput').value = '';
+                document.getElementById('regionFilter').value = 'ALL';
+            }
+            applyFilters();
+        }
+
+        function filterLocationSummary(typeVal, stageVal = 'loading') {
+            const demoCell = document.getElementById('summaryCellDemo');
+            const lumpCell = document.getElementById('summaryCellLump');
+
+            if (currentLocationSummaryFilter === typeVal && currentLocationSummaryStage === stageVal) {
+                clearLocationSummarySelection();
+                document.getElementById('typeFilter').value = 'ALL';
+            } else {
+                clearLocationSummarySelection();
+                currentLocationSummaryFilter = typeVal;
+                currentLocationSummaryStage = stageVal;
+                currentSectionFilter = 'ALL';
+                const selectedCell = typeVal === 'Demolition' ? demoCell : lumpCell;
+                if (selectedCell) {
+                    selectedCell.classList.add('ring-2', 'ring-purple-700', 'bg-purple-100');
+                }
+                if (typeVal === 'Demolition') {
+                    document.getElementById('typeFilter').value = 'Demolition';
+                } else {
+                    document.getElementById('typeFilter').value = 'Lumpsum';
+                }
+            }
+            document.getElementById('statusFilter').value = 'ALL';
+            applyFilters();
+        }
+
+        function quickFilterSection(sectionName) {
+            currentSectionFilter = sectionName;
+            clearLocationSummarySelection();
+            document.getElementById('typeFilter').value = 'ALL';
+            document.getElementById('statusFilter').value = 'ALL';
+            applyFilters();
+        }
+
+        function filterSchedule(filterType) {
+            currentScheduleFilter = filterType;
+            ['ALL', 'DELAYED', 'ONTIME'].forEach(type => {
+                const card = document.getElementById('schedCard-' + type);
+                if(card) card.classList.remove('ring-2', 'ring-[#0B5938]', 'ring-rose-500', 'ring-emerald-500', 'bg-slate-50');
+            });
+            const activeCard = document.getElementById('schedCard-' + filterType);
+            if(activeCard) {
+                activeCard.classList.add('bg-slate-50');
+                if(filterType === 'DELAYED') activeCard.classList.add('ring-2', 'ring-rose-500');
+                else if(filterType === 'ONTIME') activeCard.classList.add('ring-2', 'ring-emerald-500');
+                else activeCard.classList.add('ring-2', 'ring-[#0B5938]');
+            }
+            applyFilters();
+        }
+
+        function filterEstimation(filterType) {
+            currentEstimationFilter = filterType;
+            ['ALL', 'RECEIVED_ABOVE', 'DEFICIT', 'LOADING'].forEach(type => {
+                const card = document.getElementById('estCard-' + type);
+                if(card) card.classList.remove('ring-2', 'ring-[#0B5938]', 'ring-emerald-500', 'ring-amber-500', 'ring-blue-500', 'bg-slate-50');
+            });
+            const activeCard = document.getElementById('estCard-' + filterType);
+            if(activeCard) {
+                activeCard.classList.add('bg-slate-50');
+                if(filterType === 'RECEIVED_ABOVE') activeCard.classList.add('ring-2', 'ring-emerald-500');
+                else if(filterType === 'DEFICIT') activeCard.classList.add('ring-2', 'ring-amber-500');
+                else if(filterType === 'LOADING') activeCard.classList.add('ring-2', 'ring-blue-500');
+                else activeCard.classList.add('ring-2', 'ring-[#0B5938]');
+            }
+            document.getElementById('estFilterLabel').innerText = filterType === 'ALL' ? 'All Portfolio (Total ' + projectData.length + ')' : (filterType === 'RECEIVED_ABOVE' ? 'Received > Est' : (filterType === 'DEFICIT' ? 'Deficit (Processing)' : 'Projects - Under Loading'));
+            applyFilters();
+        }
+
+        function applyCustomFiltered(filtered) {
+            const masterTotalCount = projectData.length;
+            const masterLumpsum = projectData.filter(i => i.type === 'Lumpsum').length;
+            const masterDemolition = projectData.filter(i => i.type === 'Demolition').length;
+
+            document.getElementById('kpiTotal').innerText = masterTotalCount;
+            document.getElementById('kpiTotalSub').innerText = `${masterLumpsum} Lumpsum | ${masterDemolition} Demolition`;
+
+            const masterOngoing = projectData.filter(i => i.status === 'Ongoing');
+            document.getElementById('kpiOngoing').innerText = masterOngoing.length;
+            document.getElementById('kpiOngoingSub').innerText = `${masterOngoing.filter(i => i.type === 'Lumpsum').length} Lumpsum | ${masterOngoing.filter(i => i.type === 'Demolition').length} Demolition`;
+
+            const masterProcessing = projectData.filter(i => i.section === 'processing');
+            document.getElementById('kpiCompleted').innerText = masterProcessing.length;
+            document.getElementById('kpiCompletedSub').innerText = `${masterProcessing.filter(i => i.type === 'Lumpsum').length} Lumpsum | ${masterProcessing.filter(i => i.type === 'Demolition').length} Demolition`;
+
+            const masterPending = projectData.filter(i => i.status === 'Pending');
+            document.getElementById('kpiPending').innerText = masterPending.length;
+            document.getElementById('kpiPendingSub').innerText = `${masterPending.filter(i => i.type === 'Lumpsum').length} Lumpsum | ${masterPending.filter(i => i.type === 'Demolition').length} Demolition`;
+
+            const masterHold = projectData.filter(i => i.section === 'hold');
+            document.getElementById('kpiHold').innerText = masterHold.length;
+            document.getElementById('kpiHoldSub').innerText = `${masterHold.filter(i => i.type === 'Lumpsum').length} Lumpsum | ${masterHold.filter(i => i.type === 'Demolition').length} Demolition`;
+
+            document.getElementById('matchingCount').innerText = filtered.length;
+            document.getElementById('navCount').innerText = filtered.length;
+            document.getElementById('dashTotalRegionLabel').innerText = filtered.length + " Projects";
+
+            if(donutChartObj) {
+                const procC = filtered.filter(i => i.section === 'processing').length;
+                const ongC = filtered.filter(i => i.status === 'Ongoing').length;
+                const pendC = filtered.filter(i => i.status === 'Pending').length;
+                const holdC = filtered.filter(i => i.section === 'hold').length;
+                donutChartObj.data.datasets[0].data = [procC, ongC, pendC, holdC];
+                donutChartObj.update();
+
+                document.getElementById('donutProjectCount').innerText = filtered.length;
+                document.getElementById('legendCompleted').innerText = `(${procC})`;
+                document.getElementById('legendOngoing').innerText = `(${ongC})`;
+                document.getElementById('legendPending').innerText = `(${pendC})`;
+                document.getElementById('legendHold').innerText = `(${holdC})`;
+            }
+
+            renderDashRegionMatrix();
+            updateLocationSummaryUI(projectData);
+
+            renderDashboardProjectTable(filtered);
+
+            renderMasterRegisterEditable(filtered);
+            renderEstimationTable(filtered);
+            renderScheduleVarianceTable(filtered);
+            renderMatrices();
+        }
+
+        function renderDashboardProjectTable(filteredData) {
+            const tableBody = document.getElementById('priorityTableBody');
+            tableBody.innerHTML = '';
+
+            const rows = [];
+            filteredData.forEach(item => {
+                let locations = null;
+                if (locations) {
+                    const matchingLocations = locations.filter(location => {
+                        const matchesType = currentLocationSummaryFilter === 'ALL' || location.type.includes(currentLocationSummaryFilter);
+                        const isOpenLoading = ['ongoing', 'pending'].includes(String(location.status).toLowerCase());
+                        const matchesStage = currentLocationSummaryStage === 'ALL' || (currentLocationSummaryStage === 'loading' ? isOpenLoading : !isOpenLoading);
+                        return matchesType && matchesStage;
+                    });
+                    matchingLocations.forEach((location, index) => rows.push({
+                        ...item,
+                        ...location,
+                        _projectQtyRowspan: matchingLocations.length,
+                        _projectQtyRowStart: index === 0
+                    }));
+                } else {
+                    rows.push(item);
+                }
+            });
+
+            document.getElementById('priorityProjectCount').innerText = `(${rows.length} rows)`;
+            masterSections.forEach(section => {
+                const sectionRows = rows.filter(item => item.section === section.key);
+                if (!sectionRows.length) return;
+
+                const sectionHeading = document.createElement('tr');
+                sectionHeading.className = 'bg-[#5c2d91] text-white';
+                sectionHeading.innerHTML = `<td colspan="14" class="px-2.5 py-1"><div class="flex justify-between items-center font-mono text-[10px] font-bold uppercase"><span>${section.title}</span><span class="font-normal normal-case">${sectionRows.length} rows</span></div></td>`;
+                tableBody.appendChild(sectionHeading);
+
+                sectionRows.forEach(item => {
+                const totalReceived = item.grMixQty + item.unscaledQty;
+                const difference = totalReceived - item.estQty;
+                const balanceText = item.section === 'loading'
+                    ? `(${Math.abs(difference).toLocaleString(undefined, {minimumFractionDigits: 2})})`
+                    : difference >= 0
+                        ? difference.toLocaleString(undefined, {minimumFractionDigits: 2})
+                        : `(${Math.abs(difference).toLocaleString(undefined, {minimumFractionDigits: 2})})`;
+                const balanceClass = item.section === 'loading' || difference < 0 ? 'text-rose-600' : 'text-[#23A047]';
+                let projectIdentityCells = '';
+                let projectQuantityCells = '';
+                if (!item._projectQtyRowspan || item._projectQtyRowStart) {
+                    const rowspan = item._projectQtyRowspan ? ` rowspan="${item._projectQtyRowspan}"` : '';
+                    projectIdentityCells = `
+                        <td${rowspan} class="p-2 project-company font-bold text-slate-900 align-middle bg-slate-50/80 border-r border-slate-200">${item.company}</td>
+                        <td${rowspan} class="p-2 project-code text-blue-600 font-bold align-middle bg-slate-50/80 border-r border-slate-200">${item.code}</td>
+                    `;
+                    projectQuantityCells = `
+                        <td${rowspan} class="p-2 project-est text-right font-bold text-slate-800 align-middle bg-slate-50/80 border-r border-slate-200">${item.estQty.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                        <td${rowspan} class="p-2 project-grmix text-right font-bold text-[#23A047] align-middle bg-slate-50/80 border-r border-slate-200">${item.grMixQty.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                        <td${rowspan} class="p-2 project-unscaled text-right font-bold text-slate-600 align-middle bg-slate-50/80 border-r border-slate-200">${item.unscaledQty.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                        <td${rowspan} class="p-2 project-total text-right font-bold text-[#23A047] align-middle bg-slate-50/80 border-r border-slate-200">${totalReceived.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                        <td${rowspan} class="p-2 project-balance text-right font-bold ${balanceClass} align-middle bg-slate-50/80 border-r border-slate-200">${balanceText}</td>
+                    `;
+                }
+                const tr = document.createElement('tr');
+                tr.className = item.status === 'Hold' ? 'bg-amber-50/50 hover:bg-amber-100/50 border-l-2 border-l-amber-500' : 'hover:bg-slate-50';
+                tr.innerHTML = `
+                    ${projectIdentityCells}
+                    <td class="p-2 project-location text-slate-700">${item.location}</td>
+                    <td class="p-2 project-type text-slate-500">${item.type}</td>
+                    <td class="p-2 project-supplier text-slate-500">${item.supplier}</td>
+                    ${projectQuantityCells}
+                    <td class="p-2 project-assignee text-slate-700">${item.assignee}</td>
+                    <td class="p-2 project-materials text-slate-600">${item.materials}</td>
+                    <td class="p-2 project-remarks text-slate-500" title="${item.remarks}">${item.remarks}</td>
+                    <td class="p-2 project-status text-center">${getStatusBadgeHtml(item.status)}</td>
+                `;
+                tableBody.appendChild(tr);
+                });
+            });
+        }
+
+        function applyFilters() {
+            const searchVal = document.getElementById('searchInput').value.toLowerCase();
+            const typeVal = document.getElementById('typeFilter').value;
+            const statusVal = document.getElementById('statusFilter').value;
+            const regionVal = document.getElementById('regionFilter').value;
+
+            if (currentLocationSummaryFilter !== 'ALL' && typeVal !== currentLocationSummaryFilter) {
+                clearLocationSummarySelection();
+            }
+
+            const pillBtns = document.querySelectorAll('.pill-btn');
+            pillBtns.forEach(btn => {
+                btn.classList.remove('bg-[#0B5938]', 'text-white');
+                btn.classList.add('bg-slate-100', 'text-slate-700');
+            });
+            const activePill = document.getElementById('pill-' + regionVal);
+            if(activePill) {
+                activePill.classList.remove('bg-slate-100', 'text-slate-700');
+                activePill.classList.add('bg-[#0B5938]', 'text-white');
+            }
+
+            const filtered = projectData.filter(item => {
+                const matchesSearch = item.company.toLowerCase().includes(searchVal) || 
+                                      item.code.toLowerCase().includes(searchVal) || 
+                                      item.assignee.toLowerCase().includes(searchVal) || 
+                                      item.location.toLowerCase().includes(searchVal) ||
+                                      item.remarks.toLowerCase().includes(searchVal);
+                const matchesType = (typeVal === 'ALL') || item.type.includes(typeVal);
+                const matchesStatus = (statusVal === 'ALL') || (item.status === statusVal);
+                const matchesRegion = (regionVal === 'ALL') || (item.region === regionVal);
+                const matchesSection = currentSectionFilter === 'ALL' || item.section === currentSectionFilter;
+                const matchesSummaryStage = status => {
+                    const isOpenLoading = ['ongoing', 'pending'].includes(String(status).toLowerCase());
+                    return currentLocationSummaryStage === 'ALL' || (currentLocationSummaryStage === 'loading' ? isOpenLoading : !isOpenLoading);
+                };
+                const matchesLocationSummary = currentLocationSummaryStage === 'ALL' || matchesSummaryStage(item.status);
+                return matchesSearch && matchesType && matchesStatus && matchesRegion && matchesSection && matchesLocationSummary;
+            });
+
+            applyCustomFiltered(filtered);
+        }
+
+        function renderMasterRegisterEditable(filteredData) {
+            const container = document.getElementById('masterSectionsContainer');
+            if(!container) return;
+            container.innerHTML = '';
+
+            masterSections.forEach(sec => {
+                const secItems = filteredData.filter(i => i.section === sec.key);
+
+                const secDiv = document.createElement('div');
+                secDiv.className = 'space-y-1';
+
+                secDiv.innerHTML = `
+                    <div class="bg-[#5c2d91] text-white text-[10px] font-mono font-bold px-2.5 py-1 rounded uppercase flex justify-between items-center">
+                        <span class="flex items-center gap-2">
+                            <span>${sec.title}</span>
+                            <button onclick="openAddProjectModalForSection('${sec.key}')" class="bg-white/20 hover:bg-white/30 text-white px-2 py-0.5 rounded text-[9px] flex items-center gap-1 transition" title="Add row to this section">
+                                <i class="fa-solid fa-plus text-[8px]"></i> Add Row
+                            </button>
+                        </span>
+                        <span>${secItems.length} Projects</span>
+                    </div>
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table class="project-register-table w-full text-left border-collapse text-[10px]">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 font-mono uppercase border-b border-slate-200">
+                                    <th class="p-1.5 project-company">COMPANY</th>
+                                    <th class="p-1.5 project-code">CODE</th>
+                                    <th class="p-1.5 project-location">LOCATION</th>
+                                    <th class="p-1.5 project-type">TYPE</th>
+                                    <th class="p-1.5 project-supplier">SUPPLIER</th>
+                                    <th class="p-1.5 text-right project-est">EST</th>
+                                    <th class="p-1.5 text-right project-grmix">GR+MIX REC</th>
+                                    <th class="p-1.5 text-right project-unscaled">UNSCALED</th>
+                                    <th class="p-1.5 text-right project-total">TOTAL REC</th>
+                                    <th class="p-1.5 text-right project-balance">BALANCE/DIFF</th>
+                                    <th class="p-1.5 project-assignee">ASSIGNEE</th>
+                                    <th class="p-1.5 project-materials">MATERIALS</th>
+                                    <th class="p-1.5 project-remarks">REMARKS</th>
+                                    <th class="p-1.5 text-center project-status">STATUS</th>
+                                    <th class="p-1.5 text-center project-actions">EDIT</th>
+                                </tr>
+                            </thead>
+                            <tbody id="masterBody_${sec.key}" class="divide-y divide-slate-200 font-mono text-slate-700"></tbody>
+                        </table>
+                    </div>
+                `;
+
+                container.appendChild(secDiv);
+                const tbody = document.getElementById(`masterBody_${sec.key}`);
+
+                secItems.forEach(item => {
+                    if (!importedDashboardData && item.code === '241533') {
+                        const grMixFormatted = item.grMixQty.toLocaleString(undefined, {maximumFractionDigits: 2});
+                        const unscaledFormatted = item.unscaledQty.toLocaleString(undefined, {maximumFractionDigits: 2});
+                        const totalRecVal = item.grMixQty + item.unscaledQty;
+                        const totalRecFormatted = totalRecVal.toLocaleString(undefined, {maximumFractionDigits: 2});
+                        const balanceVal = Math.abs(totalRecVal - item.estQty).toLocaleString(undefined, {minimumFractionDigits: 2});
+
+                        sec241533Locations.forEach((loc, idx) => {
+                            const tr = document.createElement('tr');
+                            tr.className = loc.status === 'Completed' ? 'bg-emerald-50/30 hover:bg-emerald-100/40' : 'hover:bg-slate-50';
+
+                            let mergedIdentityCells = '';
+                            let mergedCells = '';
+                            if (idx === 0) {
+                                mergedIdentityCells = `
+                                    <td rowspan="9" class="p-1.5 project-company font-bold text-slate-900 align-middle bg-slate-50/80 border-r border-slate-200" title="SAUDI ELECTRICITY COMPANY">SAUDI ELECTRICITY COMPANY</td>
+                                    <td rowspan="9" class="p-1.5 project-code text-blue-600 font-bold align-middle bg-slate-50/80 border-r border-slate-200">241533</td>
+                                `;
+                                mergedCells = `
+                                    <td rowspan="9" class="p-1.5 project-est text-right font-bold align-middle bg-slate-50/80 border-r border-slate-200">${item.estQty.toLocaleString(undefined, {maximumFractionDigits: 2})}</td>
+                                    <td rowspan="9" class="p-1.5 project-grmix text-right font-bold text-[#23A047] align-middle bg-slate-50/80 border-r border-slate-200">${grMixFormatted}</td>
+                                    <td rowspan="9" class="p-1.5 project-unscaled text-right font-bold text-slate-700 align-middle bg-slate-50/80 border-r border-slate-200">${unscaledFormatted}</td>
+                                    <td rowspan="9" class="p-1.5 project-total text-right font-bold text-[#23A047] align-middle bg-slate-50/80 border-r border-slate-200">${totalRecFormatted}</td>
+                                    <td rowspan="9" class="p-1.5 project-balance text-right font-bold text-rose-600 align-middle bg-slate-50/80 border-r border-slate-200">(${balanceVal})</td>
+                                `;
+                            }
+
+                            tr.innerHTML = `
+                                ${mergedIdentityCells}
+                                <td class="p-1.5 project-location text-slate-700 font-semibold" title="${loc.location}">${loc.location}</td>
+                                <td class="p-1.5 project-type text-slate-500">${loc.type}</td>
+                                <td class="p-1.5 project-supplier text-slate-500" title="${loc.supplier}">Al Qahtani Auction Co.</td>
+                                ${mergedCells}
+                                <td class="p-1.5 project-assignee text-slate-700" title="${loc.assignee}">${loc.assignee}</td>
+                                <td class="p-1.5 project-materials text-slate-600" title="${loc.materials}">${loc.materials}</td>
+                                <td class="p-1.5 project-remarks text-slate-500" title="${loc.remarks}">${loc.remarks}</td>
+                                <td class="p-1.5 project-status text-center">${getStatusBadgeHtml(loc.status)}</td>
+                                <td class="p-1.5 project-actions text-center"><button onclick="openEditProjectModal(${item.id})" class="text-[#0B5938] hover:text-[#23A047]" title="Edit project details" aria-label="Edit project details"><i class="fa-solid fa-pen-to-square"></i></button></td>
+                            `;
+                            tbody.appendChild(tr);
+                        });
+                    } else if (!importedDashboardData && (item.company.includes('Aramco-Bid # 700059') || item.code === '241544') && item.section === 'loading') {
+                        const estFormatted = item.estQty.toLocaleString(undefined, {maximumFractionDigits: 2});
+                        const grMixFormatted = item.grMixQty.toLocaleString(undefined, {maximumFractionDigits: 2});
+                        const unscaledFormatted = item.unscaledQty.toLocaleString(undefined, {maximumFractionDigits: 2});
+                        const totalRecVal = item.grMixQty + item.unscaledQty;
+                        const totalRecFormatted = totalRecVal.toLocaleString(undefined, {maximumFractionDigits: 2});
+                        const balanceVal = Math.abs(totalRecVal - item.estQty).toLocaleString(undefined, {minimumFractionDigits: 2});
+
+                        aramco700059Locations.forEach((loc, idx) => {
+                            const tr = document.createElement('tr');
+                            tr.className = 'hover:bg-slate-50';
+
+                            let mergedIdentityCells = '';
+                            let mergedCells = '';
+                            if (idx === 0) {
+                                mergedIdentityCells = `
+                                    <td rowspan="3" class="p-1.5 project-company font-bold text-slate-900 align-middle bg-slate-50/80 border-r border-slate-200" title="Aramco-Bid # 700059">Aramco-Bid # 700059</td>
+                                    <td rowspan="3" class="p-1.5 project-code text-blue-600 font-bold align-middle bg-slate-50/80 border-r border-slate-200">241544</td>
+                                `;
+                                mergedCells = `
+                                    <td rowspan="3" class="p-1.5 project-est text-right font-bold align-middle bg-slate-50/80 border-r border-slate-200">${estFormatted}</td>
+                                    <td rowspan="3" class="p-1.5 project-grmix text-right font-bold text-[#23A047] align-middle bg-slate-50/80 border-r border-slate-200">${grMixFormatted}</td>
+                                    <td rowspan="3" class="p-1.5 project-unscaled text-right font-bold text-slate-700 align-middle bg-slate-50/80 border-r border-slate-200">${unscaledFormatted}</td>
+                                    <td rowspan="3" class="p-1.5 project-total text-right font-bold text-[#23A047] align-middle bg-slate-50/80 border-r border-slate-200">${totalRecFormatted}</td>
+                                    <td rowspan="3" class="p-1.5 project-balance text-right font-bold text-rose-600 align-middle bg-slate-50/80 border-r border-slate-200">(${balanceVal})</td>
+                                `;
+                            }
+
+                            tr.innerHTML = `
+                                ${mergedIdentityCells}
+                                <td class="p-1.5 project-location text-slate-700 font-semibold" title="${loc.location}">${loc.location}</td>
+                                <td class="p-1.5 project-type text-slate-500">${loc.type}</td>
+                                <td class="p-1.5 project-supplier text-slate-500" title="${loc.supplier}">Aramco</td>
+                                ${mergedCells}
+                                <td class="p-1.5 project-assignee text-slate-700">${loc.assignee}</td>
+                                <td class="p-1.5 project-materials text-slate-600" title="${loc.materials}">${loc.materials}</td>
+                                <td class="p-1.5 project-remarks text-slate-500" title="${loc.remarks}">${loc.remarks}</td>
+                                <td class="p-1.5 project-status text-center">${getStatusBadgeHtml(loc.status)}</td>
+                                <td class="p-1.5 project-actions text-center"><button onclick="openEditProjectModal(${item.id})" class="text-[#0B5938] hover:text-[#23A047]" title="Edit project details" aria-label="Edit project details"><i class="fa-solid fa-pen-to-square"></i></button></td>
+                            `;
+                            tbody.appendChild(tr);
+                        });
+                    } else {
+                        const totalRec = item.grMixQty + item.unscaledQty;
+                        const diff = totalRec - item.estQty;
+                        const tr = document.createElement('tr');
+                        tr.className = 'hover:bg-slate-50 transition';
+                        
+                        let diffHtml = '';
+                        if(item.section === 'loading') {
+                            const balanceToReceive = totalRec - item.estQty;
+                            diffHtml = `<td class="p-1.5 text-right font-bold text-rose-600">(${Math.abs(balanceToReceive).toLocaleString(undefined, {minimumFractionDigits: 2})})</td>`;
+                        } else {
+                            diffHtml = `<td class="p-1.5 text-right font-bold ${diff >= 0 ? 'text-[#23A047]' : 'text-rose-600'}">${diff >= 0 ? diff.toLocaleString(undefined, {minimumFractionDigits: 2}) : '(' + Math.abs(diff).toLocaleString(undefined, {minimumFractionDigits: 2}) + ')'}</td>`;
+                        }
+
+                        tr.innerHTML = `
+                            <td contenteditable="true" onblur="updateCellData(${item.id}, 'company', this.innerText)" class="p-1.5 project-company font-bold text-slate-900 cursor-edit" title="Click to edit">${item.company}</td>
+                            <td contenteditable="true" onblur="updateCellData(${item.id}, 'code', this.innerText)" class="p-1.5 project-code text-blue-600 font-bold cursor-edit" title="Click to edit">${item.code}</td>
+                            <td contenteditable="true" onblur="updateCellData(${item.id}, 'location', this.innerText)" class="p-1.5 project-location text-slate-500 cursor-edit" title="Click to edit">${item.location}</td>
+                            <td contenteditable="true" onblur="updateCellData(${item.id}, 'type', this.innerText)" class="p-1.5 project-type text-slate-500 cursor-edit" title="Click to edit">${item.type}</td>
+                            <td contenteditable="true" onblur="updateCellData(${item.id}, 'supplier', this.innerText)" class="p-1.5 project-supplier text-slate-500 cursor-edit" title="Click to edit">${item.supplier}</td>
+                            <td contenteditable="true" onblur="updateCellData(${item.id}, 'estQty', this.innerText)" class="p-1.5 project-est text-right font-bold cursor-edit" title="Click to edit">${item.estQty.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                            <td contenteditable="true" onblur="updateCellData(${item.id}, 'grMixQty', this.innerText)" class="p-1.5 project-grmix text-right font-bold text-[#23A047] cursor-edit" title="Click to edit">${item.grMixQty.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                            <td contenteditable="true" onblur="updateCellData(${item.id}, 'unscaledQty', this.innerText)" class="p-1.5 project-unscaled text-right font-bold text-slate-600 cursor-edit" title="Click to edit">${item.unscaledQty.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                            <td class="p-1.5 project-total text-right font-bold text-[#23A047]">${totalRec.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                            ${diffHtml.replace('<td class="p-1.5 text-right', '<td class="p-1.5 project-balance text-right')}
+                            <td contenteditable="true" onblur="updateCellData(${item.id}, 'assignee', this.innerText)" class="p-1.5 project-assignee text-slate-700 cursor-edit" title="Click to edit">${item.assignee}</td>
+                            <td contenteditable="true" onblur="updateCellData(${item.id}, 'materials', this.innerText)" class="p-1.5 project-materials text-slate-600 cursor-edit" title="Click to edit">${item.materials}</td>
+                            <td contenteditable="true" onblur="updateCellData(${item.id}, 'remarks', this.innerText)" class="p-1.5 project-remarks text-slate-500 cursor-edit" title="Click to edit">${item.remarks}</td>
+                            <td class="p-1.5 project-status text-center">
+                                ${getStatusBadgeHtml(item.status)}
+                            </td>
+                            <td class="p-1.5 project-actions text-center"><button onclick="openEditProjectModal(${item.id})" class="text-[#0B5938] hover:text-[#23A047]" title="Edit project details" aria-label="Edit project details"><i class="fa-solid fa-pen-to-square"></i></button></td>
+                        `;
+                        tbody.appendChild(tr);
+                    }
+                });
+            });
+        }
+
+        function openAddProjectModalForSection(sectionKey) {
+            openAddProjectModal();
+            const secSelect = document.getElementById('addSection');
+            if (secSelect) secSelect.value = sectionKey;
+        }
+
+        function renderEstimationTable(filteredData) {
+            const container = document.getElementById('estSectionsContainer');
+            if(!container) return;
+            container.innerHTML = '';
+
+            let estFiltered = filteredData;
+            if (currentEstimationFilter === 'RECEIVED_ABOVE') {
+                estFiltered = filteredData.filter(i => (i.grMixQty + i.unscaledQty) > i.estQty);
+            } else if (currentEstimationFilter === 'DEFICIT') {
+                estFiltered = filteredData.filter(i => i.section === 'processing' && (i.grMixQty + i.unscaledQty) < i.estQty);
+            } else if (currentEstimationFilter === 'LOADING') {
+                estFiltered = filteredData.filter(i => i.section === 'loading');
+            }
+
+            masterSections.forEach(sec => {
+                const secItems = estFiltered.filter(i => i.section === sec.key);
+                if(secItems.length === 0) return;
+
+                const div = document.createElement('div');
+                div.className = 'space-y-1';
+                div.innerHTML = `
+                    <div class="bg-slate-100 text-slate-700 text-[10px] font-mono font-bold px-2.5 py-1 rounded uppercase flex justify-between items-center border border-slate-200">
+                        <span>${sec.title}</span>
+                        <span>${secItems.length} Projects</span>
+                    </div>
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table class="w-full text-left border-collapse text-[10px]">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 font-mono uppercase border-b border-slate-200">
+                                    <th class="p-1.5">CODE</th>
+                                    <th class="p-1.5">COMPANY</th>
+                                    <th class="p-1.5">REGION</th>
+                                    <th class="p-1.5">LOCATION</th>
+                                    <th class="p-1.5">TYPE</th>
+                                    <th class="p-1.5 text-right">EST. QTY (MT)</th>
+                                    <th class="p-1.5 text-right">REC. QTY (MT)</th>
+                                    <th class="p-1.5 text-right">VARIANCE (MT)</th>
+                                    <th class="p-1.5 text-center">COMPLETION %</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 font-mono text-slate-700">
+                                ${secItems.map(item => {
+                                    const totalRec = item.grMixQty + item.unscaledQty;
+                                    const diff = totalRec - item.estQty;
+                                    const completionPct = item.estQty > 0 ? Math.min(100, Math.round((totalRec / item.estQty) * 100)) : 0;
+                                    const isDeficit = diff < 0;
+
+                                    return `
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="p-1.5 font-bold text-blue-600">${item.code}</td>
+                                            <td class="p-1.5 font-bold text-slate-900">${item.company}</td>
+                                            <td class="p-1.5">${getRegionBadgeHtml(item.region)}</td>
+                                            <td class="p-1.5 text-slate-500">${item.location}</td>
+                                            <td class="p-1.5 text-slate-500">${item.type}</td>
+                                            <td class="p-1.5 text-right font-bold text-slate-800">${item.estQty.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                                            <td class="p-1.5 text-right font-bold text-[#23A047]">${totalRec.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                                            <td class="p-1.5 text-right font-bold ${isDeficit ? 'text-rose-600' : 'text-[#23A047]'}">${diff >= 0 ? '+' + diff.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-' + Math.abs(diff).toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                                            <td class="p-1.5 text-center min-w-[120px]">
+                                                <div class="flex items-center gap-1.5 justify-end">
+                                                    <div class="w-16 bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                                                        <div class="bg-[#23A047] h-1.5 rounded-full" style="width: ${completionPct}%"></div>
+                                                    </div>
+                                                    <span class="font-bold text-[9px] text-slate-700 w-7 text-right">${completionPct}%</span>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function renderScheduleVarianceTable(filteredData) {
+            const container = document.getElementById('schedSectionsContainer');
+            if(!container) return;
+            container.innerHTML = '';
+
+            let scheduleSites = [];
+
+            if (!importedDashboardData) sec241533Locations.forEach(loc => {
+                scheduleSites.push({
+                    section: "loading",
+                    company: "SAUDI ELECTRICITY COMPANY",
+                    code: "241533",
+                    region: "Eastern Province",
+                    location: loc.location,
+                    type: loc.type,
+                    award: formatDateToDDMMYYYY(loc.award),
+                    schedStart: formatDateToDDMMYYYY(loc.schedStart),
+                    actStart: formatDateToDDMMYYYY(loc.actStart),
+                    plannedEnd: formatDateToDDMMYYYY(loc.plannedEnd),
+                    actualEnd: formatDateToDDMMYYYY(loc.actualEnd),
+                    status: loc.status
+                });
+            });
+
+            if (!importedDashboardData) {
+                const aramcoProject = projectData.find(item => item.section === 'loading' && (item.code === '241544' || item.company.includes('Aramco-Bid # 700059')));
+                if (aramcoProject) aramco700059Locations.forEach(loc => {
+                    scheduleSites.push({
+                        section: aramcoProject.section,
+                        company: aramcoProject.company,
+                        code: aramcoProject.code,
+                        region: aramcoProject.region,
+                        location: loc.location,
+                        type: loc.type,
+                        award: formatDateToDDMMYYYY(loc.award),
+                        schedStart: formatDateToDDMMYYYY(loc.schedStart),
+                        actStart: formatDateToDDMMYYYY(loc.actStart),
+                        plannedEnd: formatDateToDDMMYYYY(loc.plannedEnd),
+                        actualEnd: formatDateToDDMMYYYY(loc.actualEnd),
+                        status: loc.status
+                    });
+                });
+            }
+
+            filteredData.forEach(item => {
+                if (importedDashboardData || (item.code !== '241533' && item.code !== '241544' && !item.company.includes('Aramco-Bid # 700059'))) {
+                    scheduleSites.push({
+                        section: item.section,
+                        company: item.company,
+                        code: item.code,
+                        region: item.region,
+                        location: item.location,
+                        type: item.type,
+                        award: formatDateToDDMMYYYY(item.award),
+                        schedStart: formatDateToDDMMYYYY(item.schedStart),
+                        actStart: formatDateToDDMMYYYY(item.actStart),
+                        plannedEnd: formatDateToDDMMYYYY(item.plannedEnd),
+                        actualEnd: formatDateToDDMMYYYY(item.actualEnd),
+                        status: item.status
+                    });
+                }
+            });
+
+            let delayedCount = 0;
+            let onTimeCount = 0;
+
+            scheduleSites.forEach(s => {
+                let isDelayed = false;
+                let delayText = "";
+                let statusBadgeText = "";
+                let statusBadgeClass = "";
+
+                const actStartEmpty = isDateEmptyOrInvalid(s.actStart);
+                const schedStartEmpty = isDateEmptyOrInvalid(s.schedStart);
+                const schedEndEmpty = isDateEmptyOrInvalid(s.plannedEnd);
+                const actEndEmpty = isDateEmptyOrInvalid(s.actualEnd);
+
+                if (actStartEmpty && schedStartEmpty && schedEndEmpty && actEndEmpty) {
+                    delayText = "Pending to Start";
+                    statusBadgeText = "Pending";
+                    statusBadgeClass = "bg-slate-100 text-slate-600 border-slate-200";
+                    isDelayed = false;
+                } else if (!schedEndEmpty && actEndEmpty) {
+                    const schedEndObj = parseDDMMYYYYToObj(s.plannedEnd);
+                    if (schedEndObj && currentDateObj > schedEndObj) {
+                        const diffDays = Math.round((currentDateObj - schedEndObj) / (1000 * 60 * 60 * 24));
+                        delayText = `+${diffDays} Days Overdue`;
+                        statusBadgeText = "Overdue";
+                        statusBadgeClass = "bg-rose-50 text-rose-600 border-rose-200";
+                        isDelayed = true;
+                    } else if (actStartEmpty) {
+                        delayText = "Pending Start";
+                        statusBadgeText = "Pending";
+                        statusBadgeClass = "bg-slate-100 text-slate-600 border-slate-200";
+                        isDelayed = false;
+                    } else {
+                        delayText = "On Schedule";
+                        statusBadgeText = "On-Time";
+                        statusBadgeClass = "bg-emerald-50 text-[#23A047] border-[#23A047]/30";
+                        isDelayed = false;
+                    }
+                } else if (actStartEmpty) {
+                    delayText = "Pending Start";
+                    statusBadgeText = "Pending";
+                    statusBadgeClass = "bg-slate-100 text-slate-600 border-slate-200";
+                    isDelayed = false;
+                } else if (!actEndEmpty) {
+                    const schedEndObj = parseDDMMYYYYToObj(s.plannedEnd);
+                    const actEndObj = parseDDMMYYYYToObj(s.actualEnd);
+
+                    if (schedEndObj && actEndObj && actEndObj > schedEndObj) {
+                        const diffDays = Math.round((actEndObj - schedEndObj) / (1000 * 60 * 60 * 24));
+                        delayText = `+${diffDays} Days Overdue`;
+                        statusBadgeText = "Completed Overdue";
+                        statusBadgeClass = "bg-amber-50 text-amber-700 border-amber-300";
+                        isDelayed = true;
+                    } else {
+                        delayText = "Completed On-Time";
+                        statusBadgeText = "On-Time";
+                        statusBadgeClass = "bg-emerald-50 text-[#23A047] border-[#23A047]/30";
+                        isDelayed = false;
+                    }
+                } else {
+                    delayText = "On Schedule";
+                    statusBadgeText = "On-Time";
+                    statusBadgeClass = "bg-emerald-50 text-[#23A047] border-[#23A047]/30";
+                    isDelayed = false;
+                }
+
+                s.isDelayed = isDelayed;
+                s.delayText = delayText;
+                s.statusBadgeText = statusBadgeText;
+                s.statusBadgeClass = statusBadgeClass;
+
+                if (isDelayed) delayedCount++;
+                else onTimeCount++;
+            });
+
+            let displaySites = scheduleSites;
+            if (currentScheduleFilter === 'DELAYED') {
+                displaySites = scheduleSites.filter(s => s.isDelayed);
+            } else if (currentScheduleFilter === 'ONTIME') {
+                displaySites = scheduleSites.filter(s => !s.isDelayed);
+            }
+
+            document.getElementById('schedTotalCount').innerText = scheduleSites.length;
+            document.getElementById('schedDelayedCount').innerText = delayedCount;
+            document.getElementById('schedOnTimeCount').innerText = onTimeCount;
+
+            masterSections.forEach(sec => {
+                const secSites = displaySites.filter(s => s.section === sec.key);
+                if (secSites.length === 0) return;
+
+                const div = document.createElement('div');
+                div.className = 'space-y-1';
+                div.innerHTML = `
+                    <div class="bg-slate-100 text-slate-700 text-[10px] font-mono font-bold px-2.5 py-1 rounded uppercase flex justify-between items-center border border-slate-200">
+                        <span>${sec.title}</span>
+                        <span>${secSites.length} Sites</span>
+                    </div>
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table class="w-full text-left border-collapse text-[10px]">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 font-mono uppercase border-b border-slate-200">
+                                    <th class="p-1.5">CODE</th>
+                                    <th class="p-1.5">COMPANY</th>
+                                    <th class="p-1.5">REGION</th>
+                                    <th class="p-1.5">LOCATION</th>
+                                    <th class="p-1.5">TYPE</th>
+                                    <th class="p-1.5">PROJECT AWARD</th>
+                                    <th class="p-1.5">SCHEDULED START</th>
+                                    <th class="p-1.5">ACTUAL START</th>
+                                    <th class="p-1.5">SCHEDULED END</th>
+                                    <th class="p-1.5">ACTUAL END</th>
+                                    <th class="p-1.5">VARIANCE / DELAY</th>
+                                    <th class="p-1.5 text-center">SCHEDULE STATUS</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 font-mono text-slate-700">
+                                ${secSites.map(s => `
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="p-1.5 font-bold text-blue-600">${s.code}</td>
+                                        <td class="p-1.5 font-bold text-slate-900">${s.company}</td>
+                                        <td class="p-1.5">${getRegionBadgeHtml(s.region)}</td>
+                                        <td class="p-1.5 text-slate-500">${s.location}</td>
+                                        <td class="p-1.5 text-slate-500">${s.type}</td>
+                                        <td class="p-1.5 text-slate-600">${s.award}</td>
+                                        <td class="p-1.5 text-slate-600">${s.schedStart}</td>
+                                        <td class="p-1.5 text-blue-700 font-bold">${s.actStart}</td>
+                                        <td class="p-1.5 text-slate-600">${s.plannedEnd}</td>
+                                        <td class="p-1.5 text-slate-600">${s.actualEnd}</td>
+                                        <td class="p-1.5 font-bold ${s.isDelayed ? 'text-rose-600' : 'text-[#23A047]'}">${s.delayText}</td>
+                                        <td class="p-1.5 text-center">
+                                            <span class="px-2 py-0.5 rounded text-[9px] font-bold border ${s.statusBadgeClass}">
+                                                ${s.statusBadgeText}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function renderDashRegionMatrix() {
+            const tbody = document.getElementById('dashRegionMatrixBody');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+
+            const regions = ["Eastern Province", "Western Province", "Central Province (Riyadh)", "Southern Province", "Northern / Border Region"];
+            regions.forEach(reg => {
+                const count = projectData.filter(i => i.region === reg).length;
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-emerald-50/60 cursor-pointer transition";
+                tr.onclick = function() { setRegionFilter(reg); };
+                tr.innerHTML = `
+                    <td class="py-1.5 px-1 font-medium text-slate-700 hover:text-[#0B5938]">${reg}</td>
+                    <td class="py-1.5 px-1 text-right font-mono font-bold text-[#0B5938]">${count}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderMatrices() {
+            const regBody = document.getElementById('regionMatrixBody');
+            if(regBody) {
+                regBody.innerHTML = '';
+                const regions = ["Eastern Province", "Western Province", "Central Province (Riyadh)", "Southern Province", "Northern / Border Region"];
+                regions.forEach(reg => {
+                    const regItems = projectData.filter(i => i.region === reg);
+                    const count = regItems.length;
+                    const estSum = regItems.reduce((acc, i) => acc + i.estQty, 0);
+                    const recSum = regItems.reduce((acc, i) => acc + i.grMixQty + i.unscaledQty, 0);
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50 cursor-pointer";
+                    tr.onclick = function() { setRegionFilter(reg); switchView('dashboard'); };
+                    tr.innerHTML = `
+                        <td class="p-2 font-bold text-slate-800">${reg}</td>
+                        <td class="p-2 text-center font-bold text-blue-600">${count}</td>
+                        <td class="p-2 text-right font-bold text-slate-800">${estSum.toLocaleString(undefined, {maximumFractionDigits: 2})}</td>
+                        <td class="p-2 text-right font-bold text-[#23A047]">${recSum.toLocaleString(undefined, {maximumFractionDigits: 2})}</td>
+                    `;
+                    regBody.appendChild(tr);
+                });
+            }
+
+            const contractBody = document.getElementById('contractMatrixBody');
+            if(contractBody) {
+                contractBody.innerHTML = '';
+                masterSections.forEach(sec => {
+                    const secItems = projectData.filter(i => i.section === sec.key);
+                    const demoCount = secItems.filter(i => i.type.includes('Demolition')).length;
+                    const lumpCount = secItems.filter(i => i.type.includes('Lumpsum')).length;
+                    const total = demoCount + lumpCount;
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="p-2 font-bold text-slate-800">${sec.title}</td>
+                        <td class="p-2 text-center font-bold text-purple-700">${demoCount}</td>
+                        <td class="p-2 text-center font-bold text-blue-600">${lumpCount}</td>
+                        <td class="p-2 text-right font-bold text-[#0B5938]">${total}</td>
+                    `;
+                    contractBody.appendChild(tr);
+                });
+            }
+        }
+
+        function renderCharts() {
+            const donutCtx = document.getElementById('statusDonutChart').getContext('2d');
+            donutChartObj = new Chart(donutCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Processing', 'Loading', 'Pending', 'Hold'],
+                    datasets: [{
+                        data: [18, 4, 7, 1],
+                        backgroundColor: ['#23A047', '#3b82f6', '#94a3b8', '#f59e0b'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    cutout: '70%'
+                }
+            });
+
+            const barCtx = document.getElementById('topProjectsBarChart').getContext('2d');
+            barChartObj = new Chart(barCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Khafji Joint', 'Ministry of Sports', 'Mahd Al Dahab', 'SEC Multi', 'Al Ahsa'],
+                    datasets: [{
+                        label: 'Estimated Qty (MT)',
+                        data: [10676, 6898, 4780, 1378, 1500],
+                        backgroundColor: '#0B5938',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { size: 9, family: 'JetBrains Mono' } } },
+                        y: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 9, family: 'JetBrains Mono' } } }
+                    }
+                }
+            });
+        }
+
+        function switchView(viewName) {
+            ['dashboard', 'master', 'estimation', 'schedule', 'summary'].forEach(v => {
+                document.getElementById('view-' + v).classList.add('hidden');
+                document.getElementById('nav-' + v).classList.remove('bg-[#0B5938]', 'text-white', 'shadow-md');
+                document.getElementById('nav-' + v).classList.add('text-slate-600', 'hover:text-slate-900');
+            });
+
+            document.getElementById('view-' + viewName).classList.remove('hidden');
+            const activeNav = document.getElementById('nav-' + viewName);
+            activeNav.classList.remove('text-slate-600', 'hover:text-slate-900');
+            activeNav.classList.add('bg-[#0B5938]', 'text-white', 'shadow-md');
+        }
+
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('typeFilter').value = 'ALL';
+            document.getElementById('statusFilter').value = 'ALL';
+            document.getElementById('regionFilter').value = 'ALL';
+            clearLocationSummarySelection();
+            currentSectionFilter = 'ALL';
+            currentScheduleFilter = 'ALL';
+            currentEstimationFilter = 'ALL';
+            applyFilters();
+        }
+
+        function normalizeExcelHeader(value) {
+            return String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        }
+
+        function findProjectTable(workbook) {
+            const preferredSheets = ['Master Projects Data', 'Dashboard Projects', 'Projects', 'Master'];
+            const sheetNames = [...preferredSheets.filter(name => workbook.SheetNames.includes(name)),
+                ...workbook.SheetNames.filter(name => !preferredSheets.includes(name))];
+
+            for (const sheetName of sheetNames) {
+                const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+                    header: 1,
+                    raw: true,
+                    defval: ''
+                });
+                for (let rowIndex = 0; rowIndex < Math.min(rows.length, 30); rowIndex++) {
+                    const headers = rows[rowIndex].map(normalizeExcelHeader);
+                    const hasId = headers.some(header => ['projectid', 'id'].includes(header));
+                    const hasCompany = headers.some(header => ['companyname', 'company'].includes(header));
+                    const hasEstimate = headers.some(header => ['estqtymt', 'estqty', 'estimatedquantity'].includes(header));
+                    if (hasId && hasCompany && hasEstimate) {
+                        return { sheetName, rows, rowIndex, headers };
+                    }
+                }
+            }
+            return null;
+        }
+
+        function excelDateToDashboardDate(value) {
+            if (value === null || value === undefined || value === '') return '--------';
+            let date = null;
+            if (value instanceof Date && !isNaN(value.getTime())) {
+                date = value;
+            } else if (typeof value === 'number' && value > 0) {
+                date = new Date(Date.UTC(1899, 11, 30) + Math.round(value) * 86400000);
+            } else {
+                const text = String(value).trim();
+                if (!text || /^[-\s]+$/.test(text)) return '--------';
+                let match = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+                if (match) {
+                    date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+                } else {
+                    match = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+                    if (match) date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+                }
+            }
+            if (!date || isNaN(date.getTime())) return String(value).trim();
+            return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
+        }
+
+        function dashboardDateToExcelDate(value) {
+            const text = String(value || '').trim();
+            const match = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            if (!match) return '';
+            const date = Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+            return Math.round((date - Date.UTC(1899, 11, 30)) / 86400000);
+        }
+
+        function importExcelFile(event) {
+            const file = event.target.files && event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+            if (typeof XLSX === 'undefined') {
+                alert('Excel import is unavailable because the spreadsheet library did not load. Check your internet connection and reload this dashboard.');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(loadEvent) {
+                try {
+                    const workbook = XLSX.read(loadEvent.target.result, { type: 'array', cellDates: true });
+                    const table = findProjectTable(workbook);
+                    if (!table) {
+                        throw new Error('No project table was found. The sheet needs Project ID, Company Name, and Est Qty columns.');
+                    }
+
+                    const headerIndexes = new Map(table.headers.map((header, index) => [header, index]));
+                    const getValue = (row, aliases) => {
+                        for (const alias of aliases) {
+                            const index = headerIndexes.get(alias);
+                            if (index !== undefined) return row[index];
+                        }
+                        return '';
+                    };
+                    const sectionTitleByKey = new Map(masterSections.map(section => [section.key, section.title]));
+                    const importedSections = new Map();
+                    const importedProjects = [];
+                    const numericValue = value => {
+                        if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+                        const parsed = Number(String(value || '').replace(/,/g, '').trim());
+                        return Number.isFinite(parsed) ? parsed : 0;
+                    };
+                    const textValue = value => value === null || value === undefined ? '' : String(value).trim();
+
+                    for (const row of table.rows.slice(table.rowIndex + 1)) {
+                        const company = textValue(getValue(row, ['companyname', 'company']));
+                        const code = textValue(getValue(row, ['projectcode', 'code']));
+                        const location = textValue(getValue(row, ['sitelocation', 'location']));
+                        if (!company && !code && !location) continue;
+
+                        const rawSection = textValue(getValue(row, ['sectioncategory', 'section', 'projectsection', 'category']));
+                        const rawStatus = textValue(getValue(row, ['projectstatus', 'status']));
+                        const normalizedSection = normalizeExcelHeader(rawSection);
+                        let section = ['loading', 'processing', 'hold'].includes(normalizedSection) ? normalizedSection : '';
+                        if (!section && normalizedSection.includes('hold')) section = 'hold';
+                        if (!section && normalizedSection.includes('processing')) section = 'processing';
+                        if (!section && normalizedSection.includes('loading')) section = 'loading';
+                        if (!section && normalizedSection) section = normalizedSection;
+                        if (!section) section = rawStatus.toLowerCase() === 'hold' ? 'hold' : 'loading';
+                        const sectionTitle = sectionTitleByKey.get(section) || rawSection || section;
+                        importedSections.set(section, sectionTitle);
+
+                        importedProjects.push({
+                            id: numericValue(getValue(row, ['projectid', 'id'])) || importedProjects.length + 1,
+                            section,
+                            region: textValue(getValue(row, ['saudiregion', 'region'])),
+                            type: textValue(getValue(row, ['contracttype', 'type', 'typeofproject'])),
+                            company,
+                            code,
+                            location,
+                            supplier: textValue(getValue(row, ['supplier', 'projectsupplier'])),
+                            estQty: numericValue(getValue(row, ['estqtymt', 'estqty', 'estimatedquantity'])),
+                            grMixQty: numericValue(getValue(row, ['grmixrecqtymt', 'grmixqty', 'grmixreceived', 'receivedgrmixqty', 'receivedgrmixqtymt'])),
+                            unscaledQty: numericValue(getValue(row, ['unscaledqtymt', 'unscaledqty'])),
+                            award: excelDateToDashboardDate(getValue(row, ['awarddate', 'award'])),
+                            schedStart: excelDateToDashboardDate(getValue(row, ['scheduledstartdate', 'schedstartdate', 'schedstart'])),
+                            actStart: excelDateToDashboardDate(getValue(row, ['actualstartdate', 'actstartdate', 'actstart'])),
+                            plannedEnd: excelDateToDashboardDate(getValue(row, ['plannedenddate', 'scheduledenddate', 'plannedend'])),
+                            actualEnd: excelDateToDashboardDate(getValue(row, ['actualenddate', 'actualend'])),
+                            assignee: textValue(getValue(row, ['assigneeteam', 'assignee'])),
+                            materials: textValue(getValue(row, ['materialshandled', 'materials'])),
+                            remarks: textValue(getValue(row, ['operationalremarks', 'remarks'])),
+                            status: rawStatus || (section === 'hold' ? 'Hold' : 'Pending')
+                        });
+                    }
+
+                    if (!importedProjects.length) throw new Error('The project table did not contain any project rows.');
+
+                    const standardSections = masterSections.map(section => ({
+                        ...section,
+                        title: importedSections.get(section.key) || section.title
+                    }));
+                    const extraSections = [...importedSections.entries()]
+                        .filter(([key]) => !standardSections.some(section => section.key === key))
+                        .map(([key, title]) => ({ key, title }));
+
+                    projectData = importedProjects;
+                    masterSections = [...standardSections, ...extraSections];
+                    importedDashboardData = true;
+                    loadedWorkbook = workbook;
+                    loadedWorkbookSheetName = table.sheetName;
+                    loadedExcelName = file.name;
+                    refreshRegionFilterOptions();
+                    resetFilters();
+                    alert(`Loaded ${projectData.length} projects from ${file.name}. Edit the Master table, then select Export Excel to download your updated workbook.`);
+                } catch (error) {
+                    alert(`Could not import this workbook: ${error.message}`);
+                }
+            };
+            reader.onerror = function() {
+                alert('The selected workbook could not be read. Please try another file.');
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function refreshRegionFilterOptions() {
+            const select = document.getElementById('regionFilter');
+            const selectedValue = select.value;
+            const regions = [...new Set(projectData.map(item => item.region).filter(Boolean))].sort();
+            select.innerHTML = '<option value="ALL">All Regions</option>';
+            regions.forEach(region => {
+                const option = document.createElement('option');
+                option.value = region;
+                option.textContent = region;
+                select.appendChild(option);
+            });
+            select.value = regions.includes(selectedValue) ? selectedValue : 'ALL';
+        }
+
+        function setExcelCell(worksheet, address, value, style, numberFormat) {
+            const cell = worksheet[address] || {};
+            cell.t = typeof value === 'number' ? 'n' : 's';
+            cell.v = value;
+            if (style) cell.s = style;
+            if (numberFormat) cell.z = numberFormat;
+            worksheet[address] = cell;
+        }
+
+        function setExcelFormula(worksheet, address, formula, value, style, numberFormat) {
+            const cell = {
+                t: typeof value === 'number' ? 'n' : 'str',
+                f: formula,
+                v: value
+            };
+            if (style) cell.s = style;
+            if (numberFormat) cell.z = numberFormat;
+            worksheet[address] = cell;
+        }
+
+        function styleExcelRange(worksheet, range, style) {
+            const decoded = XLSX.utils.decode_range(range);
+            for (let row = decoded.s.r; row <= decoded.e.r; row++) {
+                for (let column = decoded.s.c; column <= decoded.e.c; column++) {
+                    const address = XLSX.utils.encode_cell({ r: row, c: column });
+                    if (!worksheet[address]) worksheet[address] = { t: 's', v: '' };
+                    worksheet[address].s = style;
+                }
+            }
+        }
+
+        function mergeExcelRange(worksheet, range, style) {
+            if (!worksheet['!merges']) worksheet['!merges'] = [];
+            worksheet['!merges'].push(XLSX.utils.decode_range(range));
+            styleExcelRange(worksheet, range, style);
+        }
+
+        function uniqueExcelSheetName(baseName, reservedNames) {
+            const usedNames = new Set(reservedNames.map(name => name.toLowerCase()));
+            let name = baseName;
+            let suffix = 2;
+            while (usedNames.has(name.toLowerCase())) {
+                const suffixText = ` ${suffix++}`;
+                name = `${baseName.slice(0, 31 - suffixText.length)}${suffixText}`;
+            }
+            return name;
+        }
+
+        function buildExcelProjectSheet(sheetName) {
+            const headers = [
+                'Project ID', 'Section Category', 'Saudi Region', 'Contract Type', 'Company Name',
+                'Project Code', 'Site Location', 'Supplier', 'Est Qty (MT)', 'GR+Mix Rec Qty (MT)',
+                'Unscaled Qty (MT)', 'Total Rec Qty (MT)', 'Variance (MT)', 'Award Date',
+                'Scheduled Start Date', 'Actual Start Date', 'Planned End Date', 'Actual End Date',
+                'Assignee / Team', 'Materials Handled', 'Operational Remarks', 'Project Status'
+            ];
+            const sectionTitles = new Map(masterSections.map(section => [section.key, section.title]));
+            const rows = [headers, ...projectData.map(item => [
+                item.id,
+                sectionTitles.get(item.section) || item.section,
+                item.region,
+                item.type,
+                item.company,
+                item.code,
+                item.location,
+                item.supplier,
+                item.estQty,
+                item.grMixQty,
+                item.unscaledQty,
+                item.grMixQty + item.unscaledQty,
+                item.grMixQty + item.unscaledQty - item.estQty,
+                dashboardDateToExcelDate(item.award),
+                dashboardDateToExcelDate(item.schedStart),
+                dashboardDateToExcelDate(item.actStart),
+                dashboardDateToExcelDate(item.plannedEnd),
+                dashboardDateToExcelDate(item.actualEnd),
+                item.assignee,
+                item.materials,
+                item.remarks,
+                item.status
+            ])];
+            const worksheet = XLSX.utils.aoa_to_sheet(rows);
+            const headerStyle = {
+                font: { bold: true, color: { rgb: 'FFFFFF' }, name: 'Aptos', sz: 10 },
+                fill: { patternType: 'solid', fgColor: { rgb: '0B5938' } },
+                alignment: { vertical: 'center', wrapText: true },
+                border: { bottom: { style: 'medium', color: { rgb: 'E3D018' } } }
+            };
+            const bodyStyle = {
+                font: { color: { rgb: '26352D' }, name: 'Aptos', sz: 10 },
+                alignment: { vertical: 'center' },
+                border: { bottom: { style: 'hair', color: { rgb: 'DCE8DF' } } }
+            };
+            const alternateStyle = {
+                ...bodyStyle,
+                fill: { patternType: 'solid', fgColor: { rgb: 'F1F7F2' } }
+            };
+            for (let column = 0; column < headers.length; column++) {
+                const headerAddress = XLSX.utils.encode_cell({ r: 0, c: column });
+                worksheet[headerAddress].s = headerStyle;
+            }
+            for (let row = 1; row < rows.length; row++) {
+                const rowStyle = row % 2 === 0 ? alternateStyle : bodyStyle;
+                for (let column = 0; column < headers.length; column++) {
+                    const address = XLSX.utils.encode_cell({ r: row, c: column });
+                    if (worksheet[address]) worksheet[address].s = rowStyle;
+                }
+                [8, 9, 10, 11, 12].forEach(column => {
+                    const cell = worksheet[XLSX.utils.encode_cell({ r: row, c: column })];
+                    if (cell) cell.z = '#,##0.00;[Red](#,##0.00);-';
+                });
+                [13, 14, 15, 16, 17].forEach(column => {
+                    const cell = worksheet[XLSX.utils.encode_cell({ r: row, c: column })];
+                    if (cell) cell.z = 'dd/mm/yyyy';
+                });
+                const excelRow = row + 1;
+                const totalCell = XLSX.utils.encode_cell({ r: row, c: 11 });
+                const varianceCell = XLSX.utils.encode_cell({ r: row, c: 12 });
+                const total = projectData[row - 1].grMixQty + projectData[row - 1].unscaledQty;
+                worksheet[totalCell] = { t: 'n', f: `J${excelRow}+K${excelRow}`, v: total, z: '#,##0.00;[Red](#,##0.00);-' , s: rowStyle };
+                worksheet[varianceCell] = { t: 'n', f: `L${excelRow}-I${excelRow}`, v: total - projectData[row - 1].estQty, z: '#,##0.00;[Red](#,##0.00);-', s: rowStyle };
+
+                const statusCell = worksheet[XLSX.utils.encode_cell({ r: row, c: 21 })];
+                if (projectData[row - 1].status === 'Completed') statusCell.s = { ...rowStyle, font: { bold: true, color: { rgb: '0B5938' }, name: 'Aptos', sz: 10 } };
+                else if (projectData[row - 1].status === 'Hold') statusCell.s = { ...rowStyle, font: { bold: true, color: { rgb: '9A6700' }, name: 'Aptos', sz: 10 } };
+                else if (projectData[row - 1].status === 'Ongoing') statusCell.s = { ...rowStyle, font: { bold: true, color: { rgb: '2563EB' }, name: 'Aptos', sz: 10 } };
+            }
+            worksheet['!cols'] = [12, 30, 25, 18, 34, 16, 42, 30, 16, 22, 18, 20, 16, 16, 20, 18, 18, 18, 28, 32, 48, 16]
+                .map(width => ({ wch: width }));
+            worksheet['!rows'] = [{ hpt: 34 }];
+            worksheet['!autofilter'] = {
+                ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: headers.length - 1 } })
+            };
+            return worksheet;
+        }
+
+        function buildExcelDashboardSheet(dataSheetName) {
+            const colors = {
+                green: '0B5938',
+                brightGreen: '23A047',
+                gold: 'E3D018',
+                ink: '1F2937',
+                muted: '64748B',
+                pale: 'F1F7F2',
+                white: 'FFFFFF',
+                border: 'DCE8DF'
+            };
+            const contractTypes = [...new Set(projectData.map(item => item.type).filter(Boolean))].sort();
+            const regions = [...new Set(projectData.map(item => item.region).filter(Boolean))].sort();
+            const contentEndRow = Math.max(16, 12 + contractTypes.length, 12 + regions.length);
+            const footerRow = Math.max(20, contentEndRow + 2);
+            const totalRows = footerRow;
+            const worksheet = XLSX.utils.aoa_to_sheet(Array.from({ length: totalRows }, () => Array(19).fill('')));
+            worksheet['!rows'] = Array(totalRows);
+            const border = {
+                top: { style: 'thin', color: { rgb: colors.border } },
+                bottom: { style: 'thin', color: { rgb: colors.border } },
+                left: { style: 'thin', color: { rgb: colors.border } },
+                right: { style: 'thin', color: { rgb: colors.border } }
+            };
+            const titleStyle = {
+                font: { bold: true, color: { rgb: colors.white }, name: 'Aptos Display', sz: 22 },
+                fill: { patternType: 'solid', fgColor: { rgb: colors.green } },
+                alignment: { vertical: 'center', horizontal: 'left' }
+            };
+            const subtitleStyle = {
+                font: { color: { rgb: colors.white }, name: 'Aptos', sz: 10 },
+                fill: { patternType: 'solid', fgColor: { rgb: colors.green } },
+                alignment: { vertical: 'center', horizontal: 'left' }
+            };
+            const sectionStyle = {
+                font: { bold: true, color: { rgb: colors.white }, name: 'Aptos', sz: 10 },
+                fill: { patternType: 'solid', fgColor: { rgb: colors.green } },
+                alignment: { vertical: 'center', horizontal: 'left' }
+            };
+            const tableHeaderStyle = {
+                font: { bold: true, color: { rgb: colors.ink }, name: 'Aptos', sz: 10 },
+                fill: { patternType: 'solid', fgColor: { rgb: 'E7F1E9' } },
+                alignment: { vertical: 'center', horizontal: 'center', wrapText: true },
+                border
+            };
+            const cardLabelStyle = {
+                font: { bold: true, color: { rgb: colors.white }, name: 'Aptos', sz: 9 },
+                fill: { patternType: 'solid', fgColor: { rgb: colors.green } },
+                alignment: { vertical: 'center', horizontal: 'center' },
+                border
+            };
+            const cardValueStyle = {
+                font: { bold: true, color: { rgb: colors.green }, name: 'Aptos Display', sz: 22 },
+                fill: { patternType: 'solid', fgColor: { rgb: colors.pale } },
+                alignment: { vertical: 'center', horizontal: 'center' },
+                border
+            };
+            const bodyStyle = {
+                font: { color: { rgb: colors.ink }, name: 'Aptos', sz: 10 },
+                alignment: { vertical: 'center' },
+                border
+            };
+            const barStyle = {
+                font: { bold: true, color: { rgb: colors.brightGreen }, name: 'Aptos Mono', sz: 10 },
+                alignment: { vertical: 'center', horizontal: 'left' }
+            };
+            const sheetRef = `'${dataSheetName.replace(/'/g, "''")}'!`;
+            const regionRange = `${sheetRef}$C$2:$C$10000`;
+            const countRange = `${sheetRef}$A$2:$A$10000`;
+            const statusRange = `${sheetRef}$V$2:$V$10000`;
+            const typeRange = `${sheetRef}$D$2:$D$10000`;
+            const estimateRange = `${sheetRef}$I$2:$I$10000`;
+            const receivedRange = `${sheetRef}$L$2:$L$10000`;
+            const formulaText = value => `"${String(value).replace(/"/g, '""')}"`;
+            const countFormula = (criteriaRange, criteria) =>
+                `IF($B$4="All Regions",COUNTIF(${criteriaRange},${formulaText(criteria)}),COUNTIFS(${criteriaRange},${formulaText(criteria)},${regionRange},$B$4))`;
+            const sumFormula = valueRange =>
+                `IF($B$4="All Regions",SUM(${valueRange}),SUMIF(${regionRange},$B$4,${valueRange}))`;
+            const regionCount = region => projectData.filter(item => item.region === region).length;
+            const regionEstimate = region => projectData.filter(item => item.region === region).reduce((sum, item) => sum + item.estQty, 0);
+            const statusCount = status => projectData.filter(item => item.status === status).length;
+            const completedCount = statusCount('Completed');
+            const ongoingCount = statusCount('Ongoing');
+            const totalEstimate = projectData.reduce((sum, item) => sum + item.estQty, 0);
+            const totalReceived = projectData.reduce((sum, item) => sum + item.grMixQty + item.unscaledQty, 0);
+            const qtyFormat = '#,##0.00';
+            const percentFormat = '0.0%';
+
+            mergeExcelRange(worksheet, 'A1:S1', titleStyle);
+            setExcelCell(worksheet, 'A1', 'AL QARYAN GROUP  |  LUMPSUM PROJECT CONTROL', titleStyle);
+            mergeExcelRange(worksheet, 'A2:S2', subtitleStyle);
+            setExcelCell(worksheet, 'A2', 'PROJECT PORTFOLIO DASHBOARD  â€¢  Excel edition', subtitleStyle);
+            worksheet['!rows'][0] = { hpt: 38 };
+            worksheet['!rows'][1] = { hpt: 24 };
+
+            setExcelCell(worksheet, 'A4', 'REGION FILTER', {
+                font: { bold: true, color: { rgb: colors.green }, name: 'Aptos', sz: 10 },
+                alignment: { vertical: 'center' }
+            });
+            setExcelCell(worksheet, 'B4', 'All Regions', {
+                font: { bold: true, color: { rgb: colors.green }, name: 'Aptos', sz: 10 },
+                fill: { patternType: 'solid', fgColor: { rgb: 'FFF9D9' } },
+                alignment: { vertical: 'center', horizontal: 'center' },
+                border: { top: { style: 'medium', color: { rgb: colors.gold } }, bottom: { style: 'medium', color: { rgb: colors.gold } }, left: { style: 'medium', color: { rgb: colors.gold } }, right: { style: 'medium', color: { rgb: colors.gold } } }
+            });
+            mergeExcelRange(worksheet, 'C4:S4', {
+                font: { italic: true, color: { rgb: colors.muted }, name: 'Aptos', sz: 9 },
+                alignment: { vertical: 'center', wrapText: true }
+            });
+            setExcelCell(worksheet, 'C4', 'Change B4 to All Regions or a region name to update the KPI and breakdown formulas. Use the filter arrows on the project register to filter rows.', worksheet.C4.s);
+
+            const cards = [
+                { label: 'TOTAL PROJECTS', start: 'A', end: 'C', formula: `IF($B$4="All Regions",COUNTA(${countRange}),COUNTIF(${regionRange},$B$4))`, value: projectData.length, format: '0' },
+                { label: 'ESTIMATED (MT)', start: 'E', end: 'G', formula: sumFormula(estimateRange), value: totalEstimate, format: qtyFormat },
+                { label: 'TOTAL RECEIVED (MT)', start: 'I', end: 'K', formula: sumFormula(receivedRange), value: totalReceived, format: qtyFormat },
+                { label: 'COMPLETED', start: 'M', end: 'O', formula: countFormula(statusRange, 'Completed'), value: completedCount, format: '0' },
+                { label: 'ONGOING', start: 'Q', end: 'S', formula: countFormula(statusRange, 'Ongoing'), value: ongoingCount, format: '0' }
+            ];
+            cards.forEach(card => {
+                mergeExcelRange(worksheet, `${card.start}6:${card.end}6`, cardLabelStyle);
+                setExcelCell(worksheet, `${card.start}6`, card.label, cardLabelStyle);
+                mergeExcelRange(worksheet, `${card.start}7:${card.end}8`, cardValueStyle);
+                setExcelFormula(worksheet, `${card.start}7`, card.formula, card.value, cardValueStyle, card.format);
+            });
+            worksheet['!rows'][5] = { hpt: 22 };
+            worksheet['!rows'][6] = { hpt: 26 };
+            worksheet['!rows'][7] = { hpt: 20 };
+
+            mergeExcelRange(worksheet, 'A11:D11', sectionStyle);
+            mergeExcelRange(worksheet, 'E11:H11', sectionStyle);
+            mergeExcelRange(worksheet, 'I11:L11', sectionStyle);
+            setExcelCell(worksheet, 'A11', 'PROJECT STATUS', sectionStyle);
+            setExcelCell(worksheet, 'E11', 'CONTRACT MIX', sectionStyle);
+            setExcelCell(worksheet, 'I11', 'REGIONAL PORTFOLIO', sectionStyle);
+            const headers = [
+                ['A12', 'Status'], ['B12', 'Projects'], ['C12', 'Share'], ['D12', 'Volume'],
+                ['E12', 'Contract Type'], ['F12', 'Projects'], ['G12', 'Share'], ['H12', 'Volume'],
+                ['I12', 'Region'], ['J12', 'Projects'], ['K12', 'Est. Qty (MT)'], ['L12', 'Volume']
+            ];
+            headers.forEach(([address, value]) => setExcelCell(worksheet, address, value, tableHeaderStyle));
+
+            const statuses = ['Ongoing', 'Completed', 'Pending', 'Hold'];
+            statuses.forEach((status, index) => {
+                const row = index + 13;
+                const count = statusCount(status);
+                const statusFormula = countFormula(statusRange, status);
+                const rowStyle = index % 2 ? { ...bodyStyle, fill: { patternType: 'solid', fgColor: { rgb: colors.pale } } } : bodyStyle;
+                setExcelCell(worksheet, `A${row}`, status, rowStyle);
+                setExcelFormula(worksheet, `B${row}`, statusFormula, count, rowStyle, '0');
+                setExcelFormula(worksheet, `C${row}`, `IF($A$7=0,0,B${row}/$A$7)`, projectData.length ? count / projectData.length : 0, rowStyle, percentFormat);
+                const bar = count ? '='.repeat(Math.max(1, Math.round(count / Math.max(...statuses.map(statusCount)) * 24))) : '';
+                setExcelFormula(worksheet, `D${row}`, `REPT("=",IFERROR(ROUND(B${row}/MAX($B$13:$B$16)*24,0),0))`, bar, { ...rowStyle, ...barStyle });
+            });
+
+            contractTypes.forEach((type, index) => {
+                const row = index + 13;
+                const count = projectData.filter(item => item.type === type).length;
+                const formula = countFormula(typeRange, type);
+                const rowStyle = index % 2 ? { ...bodyStyle, fill: { patternType: 'solid', fgColor: { rgb: colors.pale } } } : bodyStyle;
+                setExcelCell(worksheet, `E${row}`, type, rowStyle);
+                setExcelFormula(worksheet, `F${row}`, formula, count, rowStyle, '0');
+                setExcelFormula(worksheet, `G${row}`, `IF($A$7=0,0,F${row}/$A$7)`, projectData.length ? count / projectData.length : 0, rowStyle, percentFormat);
+                const maxCount = Math.max(1, ...contractTypes.map(value => projectData.filter(item => item.type === value).length));
+                const bar = count ? '='.repeat(Math.max(1, Math.round(count / maxCount * 24))) : '';
+                setExcelFormula(worksheet, `H${row}`, `REPT("=",IFERROR(ROUND(F${row}/MAX($F$13:$F$${12 + contractTypes.length})*24,0),0))`, bar, { ...rowStyle, ...barStyle });
+            });
+
+            regions.forEach((region, index) => {
+                const row = index + 13;
+                const count = regionCount(region);
+                const estimate = regionEstimate(region);
+                const rowStyle = index % 2 ? { ...bodyStyle, fill: { patternType: 'solid', fgColor: { rgb: colors.pale } } } : bodyStyle;
+                setExcelCell(worksheet, `I${row}`, region, rowStyle);
+                setExcelFormula(worksheet, `J${row}`, `COUNTIF(${regionRange},${formulaText(region)})`, count, rowStyle, '0');
+                setExcelFormula(worksheet, `K${row}`, `SUMIF(${regionRange},${formulaText(region)},${estimateRange})`, estimate, rowStyle, qtyFormat);
+                const maxCount = Math.max(1, ...regions.map(regionCount));
+                const bar = count ? '='.repeat(Math.max(1, Math.round(count / maxCount * 24))) : '';
+                setExcelFormula(worksheet, `L${row}`, `REPT("=",IFERROR(ROUND(J${row}/MAX($J$13:$J$${12 + regions.length})*24,0),0))`, bar, { ...rowStyle, ...barStyle });
+            });
+
+            mergeExcelRange(worksheet, `A${footerRow}:S${footerRow}`, {
+                font: { italic: true, color: { rgb: colors.muted }, name: 'Aptos', sz: 9 },
+                alignment: { vertical: 'center', wrapText: true },
+                border: { top: { style: 'thin', color: { rgb: colors.border } } }
+            });
+            setExcelCell(worksheet, `A${footerRow}`, 'Dashboard metrics use Excel formulas and recalculate when edited. The Master Projects Data sheet contains the complete editable register with filter arrows.', worksheet[`A${footerRow}`].s);
+            worksheet['!cols'] = [18, 12, 18, 3, 18, 12, 12, 24, 24, 12, 16, 24, 3, 14, 12, 12, 3, 14, 14].map(width => ({ wch: width }));
+            worksheet['!rows'][3] = { hpt: 25 };
+            worksheet['!rows'][10] = { hpt: 23 };
+            worksheet['!rows'][11] = { hpt: 27 };
+            for (let row = 12; row < footerRow - 1; row++) worksheet['!rows'][row] = { hpt: 21 };
+            worksheet['!rows'][footerRow - 1] = { hpt: 30 };
+            return worksheet;
+        }
+
+        function exportToExcel() {
+            if (typeof XLSX === 'undefined') {
+                alert('Excel export is unavailable because the spreadsheet library did not load. Check your internet connection and reload this dashboard.');
+                return;
+            }
+
+            try {
+                const originalNames = loadedWorkbook ? loadedWorkbook.SheetNames.slice() : [];
+                const replacedName = loadedWorkbookSheetName === 'Master Projects Data' ? loadedWorkbookSheetName : '';
+                const preservedNames = originalNames.filter(name => name !== replacedName);
+                const dashboardName = uniqueExcelSheetName('Dashboard', preservedNames);
+                const dataSheetName = uniqueExcelSheetName('Master Projects Data', [...preservedNames, dashboardName]);
+                const workbook = XLSX.utils.book_new();
+
+                XLSX.utils.book_append_sheet(workbook, buildExcelDashboardSheet(dataSheetName), dashboardName);
+                XLSX.utils.book_append_sheet(workbook, buildExcelProjectSheet(dataSheetName), dataSheetName);
+                if (loadedWorkbook) {
+                    loadedWorkbook.SheetNames.forEach(name => {
+                        if (name !== replacedName) XLSX.utils.book_append_sheet(workbook, loadedWorkbook.Sheets[name], name);
+                    });
+                }
+                workbook.Workbook = workbook.Workbook || {};
+                workbook.Workbook.CalcPr = { fullCalcOnLoad: true, forceFullCalc: true };
+
+                const originalName = loadedExcelName;
+                const baseName = originalName.replace(/\.(xlsx|xlsm|xls)$/i, '') || 'Al_Qaryan_Dashboard';
+                XLSX.writeFile(workbook, `${baseName}_dashboard.xlsx`, { bookType: 'xlsx' });
+            } catch (error) {
+                alert(`Could not export the Excel workbook: ${error.message}`);
+            }
+        }
+
+        function exportToCSV() {
+            let csv = 'ID,Section,Company,Code,Region,Location,Type,Supplier,EstQty,GrMixQty,UnscaledQty,Status,Assignee,AwardDate,SchedStartDate,PlannedEndDate,ActualEndDate,Remarks\n';
+            projectData.forEach(i => {
+                csv += `${i.id},${i.section},"${i.company}",${i.code},"${i.region}","${i.location}",${i.type},"${i.supplier}",${i.estQty},${i.grMixQty},${i.unscaledQty},${i.status},"${i.assignee}","${i.award}","${i.schedStart}","${i.plannedEnd}","${i.actualEnd}","${i.remarks}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('href', url);
+            a.setAttribute('download', 'Al_Qaryan_Master_Projects_2026.csv');
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+    </script>
+</body>
+</html>
+
+
+
