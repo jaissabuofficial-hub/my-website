@@ -175,6 +175,9 @@
             <button onclick="document.getElementById('excelFileInput').click()" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-mono flex items-center gap-1 border border-slate-200 transition" title="Open an Excel workbook">
                 <i class="fa-solid fa-folder-open text-[#0B5938]"></i> <span class="hidden sm:inline">Open Excel</span>
             </button>
+            <button onclick="saveDashboard()" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-mono flex items-center gap-1 border border-slate-200 transition" title="Save the dashboard in this browser">
+                <i class="fa-solid fa-floppy-disk text-[#0B5938]"></i> <span class="hidden sm:inline">Save</span>
+            </button>
             <button onclick="exportToExcel()" class="px-2 py-1 bg-[#0B5938] hover:bg-[#08452b] text-white rounded text-xs font-mono flex items-center gap-1 border border-[#0B5938] transition" title="Download the current dashboard data as an Excel workbook">
                 <i class="fa-solid fa-file-excel"></i> <span class="hidden sm:inline">Export Excel</span>
             </button>
@@ -389,7 +392,7 @@
                                 </thead>
                                 <tbody>
                                     <tr class="hover:bg-purple-50/50 transition">
-                                        <td class="p-2 border border-slate-200 font-bold text-slate-800 text-[10px]">Open Project Sites - Under Loading</td>
+                                        <td class="p-2 border border-slate-200 font-bold text-slate-800 text-[10px]">Open Project Sites</td>
                                         <td onclick="filterLocationSummary('Demolition', 'loading')" class="p-2 border border-slate-200 text-center font-mono font-black text-purple-700 text-sm cursor-pointer hover:bg-purple-100 transition" id="summaryCellDemo" title="Click to filter Ongoing/Pending demolition sites">0</td>
                                         <td onclick="filterLocationSummary('Lumpsum', 'loading')" class="p-2 border border-slate-200 text-center font-mono font-black text-purple-700 text-sm cursor-pointer hover:bg-purple-100 transition" id="summaryCellLump" title="Click to filter Ongoing/Pending lumpsum sites">0</td>
                                     </tr>
@@ -581,6 +584,40 @@
 
     </main>
 
+    <!-- EXCEL IMPORT PREVIEW MODAL -->
+    <div id="excelPreviewModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 hidden p-3">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col border border-slate-200">
+            <div class="bg-[#0B5938] text-white px-4 py-2.5 flex items-center justify-between rounded-t-lg">
+                <h3 class="text-xs font-black uppercase tracking-wider font-mono">
+                    <i class="fa-solid fa-file-excel me-2"></i> Excel Import Preview
+                </h3>
+                <button onclick="closeExcelPreview()" class="text-white/80 hover:text-white text-base">&times;</button>
+            </div>
+            <div class="p-4 space-y-3 text-xs overflow-y-auto custom-scrollbar flex-1">
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded p-2 text-center">
+                        <p class="font-mono text-[10px] text-slate-500 uppercase">New</p>
+                        <p id="excelPreviewNew" class="text-lg font-black text-[#23A047]">0</p>
+                    </div>
+                    <div class="bg-blue-50 border border-blue-200 rounded p-2 text-center">
+                        <p class="font-mono text-[10px] text-slate-500 uppercase">Updated</p>
+                        <p id="excelPreviewUpdated" class="text-lg font-black text-blue-700">0</p>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded p-2 text-center">
+                        <p class="font-mono text-[10px] text-slate-500 uppercase">Unchanged</p>
+                        <p id="excelPreviewUnchanged" class="text-lg font-black text-slate-700">0</p>
+                    </div>
+                </div>
+                <div id="excelPreviewDetails" class="border border-slate-200 rounded overflow-hidden"></div>
+                <p class="text-[10px] text-slate-500">Existing projects are matched by Project Code. Duplicate location rows in the template are combined into one project.</p>
+            </div>
+            <div class="px-4 py-3 border-t border-slate-200 flex justify-end gap-2">
+                <button type="button" onclick="closeExcelPreview()" class="px-3 py-1.5 bg-slate-200 text-slate-700 rounded font-bold">Cancel</button>
+                <button type="button" onclick="applyExcelPreview()" class="px-4 py-1.5 bg-[#0B5938] text-white rounded font-bold">Apply Import</button>
+            </div>
+        </div>
+    </div>
+
     <!-- EDIT PROJECT MODAL -->
     <div id="editProjectModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 hidden p-3">
         <div class="bg-white rounded-lg shadow-xl w-full max-w-lg overflow-hidden border border-slate-200 font-sans max-h-[90vh] flex flex-col">
@@ -653,7 +690,7 @@
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Status</label>
-                        <select id="editStatus" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
+                        <select id="editStatus" onchange="syncEditSectionToStatus(this.value)" required class="w-full bg-slate-50 border border-slate-300 rounded p-1.5">
                             <option value="Ongoing">Ongoing</option>
                             <option value="Completed">Completed</option>
                             <option value="Hold">Hold</option>
@@ -1891,6 +1928,7 @@
         let loadedWorkbook = null;
         let loadedWorkbookSheetName = '';
         let loadedExcelName = '';
+        let pendingExcelImport = null;
 
         let donutChartObj = null;
         let barChartObj = null;
@@ -1901,9 +1939,48 @@
         let currentSectionFilter = 'ALL';
 
         window.onload = function() {
+            loadSavedDashboard();
             renderCharts();
             applyFilters();
         };
+
+        const DASHBOARD_SAVE_KEY = 'alQaryanProjectDashboardSave';
+
+        function saveDashboard() {
+            try {
+                const savePayload = {
+                    version: 1,
+                    savedAt: new Date().toISOString(),
+                    projectData,
+                    masterSections,
+                    headerDate: document.getElementById('headerDateDisplay')?.innerText || ''
+                };
+                localStorage.setItem(DASHBOARD_SAVE_KEY, JSON.stringify(savePayload));
+                alert(`Dashboard saved in this browser at ${savePayload.savedAt.slice(11, 16)}.`);
+            } catch (error) {
+                alert(`Could not save the dashboard: ${error.message}`);
+            }
+        }
+
+        function loadSavedDashboard() {
+            try {
+                const raw = localStorage.getItem(DASHBOARD_SAVE_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                if (!Array.isArray(saved.projectData) || !saved.projectData.length) return;
+                projectData = saved.projectData;
+                if (Array.isArray(saved.masterSections) && saved.masterSections.length) {
+                    masterSections = saved.masterSections;
+                }
+                if (saved.headerDate && /^\d{2}\/\d{2}\/\d{4}$/.test(saved.headerDate)) {
+                    document.getElementById('headerDateDisplay').innerText = saved.headerDate;
+                    const dateObj = parseDDMMYYYYToObj(saved.headerDate);
+                    if (dateObj) currentDateObj = dateObj;
+                }
+            } catch (error) {
+                console.warn('Could not restore the saved dashboard:', error);
+            }
+        }
 
         function getStatusBadgeHtml(status) {
             if (status === 'Ongoing') {
@@ -1941,6 +2018,25 @@
             applyFilters();
         }
 
+        function getSectionForStatus(status) {
+            switch (String(status || '').trim().toLowerCase()) {
+                case 'hold':
+                    return 'hold';
+                case 'completed':
+                    return 'processing';
+                case 'ongoing':
+                case 'pending':
+                    return 'loading';
+                default:
+                    return '';
+            }
+        }
+
+        function syncEditSectionToStatus(status) {
+            const section = getSectionForStatus(status);
+            if (section) document.getElementById('editSection').value = section;
+        }
+
         function openEditProjectModal(id) {
             const item = projectData.find(i => i.id === id);
             if (!item) return;
@@ -1951,9 +2047,9 @@
                 const opt = document.createElement('option');
                 opt.value = sec.key;
                 opt.innerText = sec.title;
-                if (sec.key === item.section) opt.selected = true;
                 secSelect.appendChild(opt);
             });
+            secSelect.value = getSectionForStatus(item.status) || item.section;
 
             document.getElementById('editProjectId').value = item.id;
             document.getElementById('editCompany').value = item.company;
@@ -1974,7 +2070,9 @@
             document.getElementById('editEstQty').value = item.estQty;
             document.getElementById('editGrMixQty').value = item.grMixQty;
             document.getElementById('editUnscaledQty').value = item.unscaledQty || 0;
-            document.getElementById('editStatus').value = item.status;
+            const statusOption = ['Ongoing', 'Completed', 'Hold', 'Pending']
+                .find(status => status.toLowerCase() === String(item.status || '').trim().toLowerCase());
+            document.getElementById('editStatus').value = statusOption || item.status;
             document.getElementById('editAssignee').value = item.assignee;
             document.getElementById('editMaterials').value = item.materials;
             document.getElementById('editRemarks').value = item.remarks;
@@ -1998,6 +2096,7 @@
             const item = projectData.find(i => i.id === id);
             if (!item) return;
 
+            const updatedStatus = document.getElementById('editStatus').value;
             item.company = document.getElementById('editCompany').value;
             item.code = document.getElementById('editCode').value;
             item.section = document.getElementById('editSection').value;
@@ -2008,7 +2107,7 @@
             item.estQty = parseFloat(document.getElementById('editEstQty').value) || 0;
             item.grMixQty = parseFloat(document.getElementById('editGrMixQty').value) || 0;
             item.unscaledQty = parseFloat(document.getElementById('editUnscaledQty').value) || 0;
-            item.status = document.getElementById('editStatus').value;
+            item.status = updatedStatus;
             item.assignee = document.getElementById('editAssignee').value;
             item.materials = document.getElementById('editMaterials').value;
             item.remarks = document.getElementById('editRemarks').value;
@@ -3044,7 +3143,14 @@
                         throw new Error('No project table was found. The sheet needs Project ID, Company Name, and Est Qty columns.');
                     }
 
-                    const headerIndexes = new Map(table.headers.map((header, index) => [header, index]));
+                    const headerIndexes = new Map();
+                    const headerOccurrences = new Map();
+                    table.headers.forEach((header, index) => {
+                        const occurrence = headerOccurrences.get(header) || 0;
+                        headerOccurrences.set(header, occurrence + 1);
+                        if (occurrence === 0) headerIndexes.set(header, index);
+                        else headerIndexes.set(`${header}${occurrence}`, index);
+                    });
                     const getValue = (row, aliases) => {
                         for (const alias of aliases) {
                             const index = headerIndexes.get(alias);
@@ -3061,12 +3167,30 @@
                         return Number.isFinite(parsed) ? parsed : 0;
                     };
                     const textValue = value => value === null || value === undefined ? '' : String(value).trim();
+                    const existingByCode = new Map(projectData.map(project => [textValue(project.code), project]));
+                    const inferredRegion = location => {
+                        const text = String(location || '').toLowerCase();
+                        if (/jeddah|madinah|makkah|yanbu|tabuk|taif|huwaiyh|ewa|ewwa/.test(text)) return 'Western Province';
+                        if (/riyadh|kharj|sudur|shedgum|juaymah|abqaiq/.test(text)) return 'Central Province (Riyadh)';
+                        if (/jubail|dammam|khafji|dhahran|qaisumah|abqaiq|hasa|ahsa|yanbu|shuaibah/.test(text)) return 'Eastern Province';
+                        if (/as[e]?er|aseer|mah[ d]*al dahab|jizan|abha|najran|qunfuda/.test(text)) return 'Southern Province';
+                        if (/turaif|dumat|ha'il|hail|hafr|border|northern/.test(text)) return 'Northern / Border Region';
+                        return '';
+                    };
+                    const mergeLocation = (existing, location) => {
+                        if (!location) return existing;
+                        if (!existing) return location;
+                        const locations = existing.split(',').map(item => item.trim()).filter(Boolean);
+                        if (!locations.some(item => item.toLowerCase() === location.toLowerCase())) locations.push(location);
+                        return locations.join(',');
+                    };
 
                     for (const row of table.rows.slice(table.rowIndex + 1)) {
                         const company = textValue(getValue(row, ['companyname', 'company']));
-                        const code = textValue(getValue(row, ['projectcode', 'code']));
+                        const code = textValue(getValue(row, ['projectcode', 'projectid1', 'code']));
                         const location = textValue(getValue(row, ['sitelocation', 'location']));
                         if (!company && !code && !location) continue;
+                        if (!code) continue;
 
                         const rawSection = textValue(getValue(row, ['sectioncategory', 'section', 'projectsection', 'category']));
                         const rawStatus = textValue(getValue(row, ['projectstatus', 'status']));
@@ -3074,16 +3198,16 @@
                         let section = ['loading', 'processing', 'hold'].includes(normalizedSection) ? normalizedSection : '';
                         if (!section && normalizedSection.includes('hold')) section = 'hold';
                         if (!section && normalizedSection.includes('processing')) section = 'processing';
-                        if (!section && normalizedSection.includes('loading')) section = 'loading';
+                        if (!section && (normalizedSection.includes('loading') || normalizedSection.includes('pending'))) section = 'loading';
                         if (!section && normalizedSection) section = normalizedSection;
                         if (!section) section = rawStatus.toLowerCase() === 'hold' ? 'hold' : 'loading';
                         const sectionTitle = sectionTitleByKey.get(section) || rawSection || section;
                         importedSections.set(section, sectionTitle);
 
-                        importedProjects.push({
+                        const rowProject = {
                             id: numericValue(getValue(row, ['projectid', 'id'])) || importedProjects.length + 1,
                             section,
-                            region: textValue(getValue(row, ['saudiregion', 'region'])),
+                            region: textValue(getValue(row, ['saudiregion', 'region'])) || inferredRegion(location),
                             type: textValue(getValue(row, ['contracttype', 'type', 'typeofproject'])),
                             company,
                             code,
@@ -3092,16 +3216,43 @@
                             estQty: numericValue(getValue(row, ['estqtymt', 'estqty', 'estimatedquantity'])),
                             grMixQty: numericValue(getValue(row, ['grmixrecqtymt', 'grmixqty', 'grmixreceived', 'receivedgrmixqty', 'receivedgrmixqtymt'])),
                             unscaledQty: numericValue(getValue(row, ['unscaledqtymt', 'unscaledqty'])),
-                            award: excelDateToDashboardDate(getValue(row, ['awarddate', 'award'])),
+                            award: excelDateToDashboardDate(getValue(row, ['projectawarddate', 'awarddate', 'award'])),
                             schedStart: excelDateToDashboardDate(getValue(row, ['scheduledstartdate', 'schedstartdate', 'schedstart'])),
                             actStart: excelDateToDashboardDate(getValue(row, ['actualstartdate', 'actstartdate', 'actstart'])),
-                            plannedEnd: excelDateToDashboardDate(getValue(row, ['plannedenddate', 'scheduledenddate', 'plannedend'])),
-                            actualEnd: excelDateToDashboardDate(getValue(row, ['actualenddate', 'actualend'])),
+                            plannedEnd: excelDateToDashboardDate(getValue(row, ['scheduledplannedend', 'plannedenddate', 'scheduledenddate', 'plannedend'])),
+                            actualEnd: excelDateToDashboardDate(getValue(row, ['actualcompletionend', 'actualenddate', 'actualend'])),
                             assignee: textValue(getValue(row, ['assigneeteam', 'assignee'])),
                             materials: textValue(getValue(row, ['materialshandled', 'materials'])),
                             remarks: textValue(getValue(row, ['operationalremarks', 'remarks'])),
                             status: rawStatus || (section === 'hold' ? 'Hold' : 'Pending')
-                        });
+                        };
+
+                        const existingImport = importedProjects.find(project => project.code === code);
+                        if (existingImport) {
+                            existingImport.location = mergeLocation(existingImport.location, location);
+                            existingImport.estQty = existingImport.estQty || rowProject.estQty;
+                            existingImport.grMixQty = existingImport.grMixQty || rowProject.grMixQty;
+                            existingImport.unscaledQty = existingImport.unscaledQty || rowProject.unscaledQty;
+                            existingImport.company = existingImport.company || rowProject.company;
+                            existingImport.type = existingImport.type || rowProject.type;
+                            existingImport.supplier = existingImport.supplier || rowProject.supplier;
+                            const existingProject = existingByCode.get(code);
+                            existingImport.region = existingProject?.region || existingImport.region || rowProject.region;
+                            existingImport.award = existingImport.award !== '--------' ? existingImport.award : rowProject.award;
+                            existingImport.schedStart = existingImport.schedStart !== '--------' ? existingImport.schedStart : rowProject.schedStart;
+                            existingImport.actStart = existingImport.actStart !== '--------' ? existingImport.actStart : rowProject.actStart;
+                            existingImport.plannedEnd = existingImport.plannedEnd !== '--------' ? existingImport.plannedEnd : rowProject.plannedEnd;
+                            existingImport.actualEnd = existingImport.actualEnd !== '--------' ? existingImport.actualEnd : rowProject.actualEnd;
+                            existingImport.assignee = existingImport.assignee || rowProject.assignee;
+                            existingImport.materials = existingImport.materials || rowProject.materials;
+                            existingImport.remarks = existingImport.remarks || rowProject.remarks;
+                            existingImport.status = existingImport.status || rowProject.status;
+                        } else {
+                            const existingProject = existingByCode.get(code);
+                            if (existingProject) rowProject.id = existingProject.id;
+                            if (existingProject) rowProject.region = existingProject.region || rowProject.region;
+                            importedProjects.push(rowProject);
+                        }
                     }
 
                     if (!importedProjects.length) throw new Error('The project table did not contain any project rows.');
@@ -3114,15 +3265,14 @@
                         .filter(([key]) => !standardSections.some(section => section.key === key))
                         .map(([key, title]) => ({ key, title }));
 
-                    projectData = importedProjects;
-                    masterSections = [...standardSections, ...extraSections];
-                    importedDashboardData = true;
-                    loadedWorkbook = workbook;
-                    loadedWorkbookSheetName = table.sheetName;
-                    loadedExcelName = file.name;
-                    refreshRegionFilterOptions();
-                    resetFilters();
-                    alert(`Loaded ${projectData.length} projects from ${file.name}. Edit the Master table, then select Export Excel to download your updated workbook.`);
+                    pendingExcelImport = {
+                        projectData: importedProjects,
+                        masterSections: [...standardSections, ...extraSections],
+                        loadedWorkbook: workbook,
+                        loadedWorkbookSheetName: table.sheetName,
+                        loadedExcelName: file.name
+                    };
+                    openExcelPreview(file.name);
                 } catch (error) {
                     alert(`Could not import this workbook: ${error.message}`);
                 }
@@ -3131,6 +3281,76 @@
                 alert('The selected workbook could not be read. Please try another file.');
             };
             reader.readAsArrayBuffer(file);
+        }
+
+        function openExcelPreview(fileName) {
+            if (!pendingExcelImport) return;
+            const existingByCode = new Map(projectData.map(project => [String(project.code || '').trim(), project]));
+            let newCount = 0;
+            let updatedCount = 0;
+            let unchangedCount = 0;
+            const details = [];
+
+            pendingExcelImport.projectData.forEach(project => {
+                const code = String(project.code || '').trim();
+                const existing = existingByCode.get(code);
+                if (!existing) {
+                    newCount++;
+                    details.push({ code, state: 'NEW', company: project.company });
+                } else {
+                    const comparableFields = ['section','region','type','company','location','supplier','estQty','grMixQty','unscaledQty','award','schedStart','actStart','plannedEnd','actualEnd','assignee','materials','remarks','status'];
+                    const changed = comparableFields.some(field => String(existing[field] ?? '') !== String(project[field] ?? ''));
+                    if (changed) {
+                        updatedCount++;
+                        details.push({ code, state: 'UPDATED', company: project.company });
+                    } else {
+                        unchangedCount++;
+                        details.push({ code, state: 'UNCHANGED', company: project.company });
+                    }
+                }
+            });
+
+            document.getElementById('excelPreviewNew').innerText = newCount;
+            document.getElementById('excelPreviewUpdated').innerText = updatedCount;
+            document.getElementById('excelPreviewUnchanged').innerText = unchangedCount;
+            document.getElementById('excelPreviewDetails').innerHTML = `
+                <div class="max-h-72 overflow-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse text-[10px]">
+                        <thead class="bg-slate-50 text-slate-500 uppercase sticky top-0">
+                            <tr><th class="p-2 border-b">Status</th><th class="p-2 border-b">Project Code</th><th class="p-2 border-b">Company</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            ${details.slice(0, 50).map(detail => `
+                                <tr>
+                                    <td class="p-2 font-bold ${detail.state === 'NEW' ? 'text-[#23A047]' : detail.state === 'UPDATED' ? 'text-blue-700' : 'text-slate-500'}">${detail.state}</td>
+                                    <td class="p-2 font-mono font-bold text-slate-800">${detail.code}</td>
+                                    <td class="p-2 text-slate-700">${detail.company || '-'}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            document.getElementById('excelPreviewModal').classList.remove('hidden');
+        }
+
+        function closeExcelPreview() {
+            pendingExcelImport = null;
+            document.getElementById('excelPreviewModal').classList.add('hidden');
+        }
+
+        function applyExcelPreview() {
+            if (!pendingExcelImport) return;
+            projectData = pendingExcelImport.projectData;
+            masterSections = pendingExcelImport.masterSections;
+            loadedWorkbook = pendingExcelImport.loadedWorkbook;
+            loadedWorkbookSheetName = pendingExcelImport.loadedWorkbookSheetName;
+            loadedExcelName = pendingExcelImport.loadedExcelName;
+            importedDashboardData = true;
+            pendingExcelImport = null;
+            document.getElementById('excelPreviewModal').classList.add('hidden');
+            refreshRegionFilterOptions();
+            resetFilters();
         }
 
         function refreshRegionFilterOptions() {
